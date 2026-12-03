@@ -32,6 +32,9 @@ var showCmd = &cobra.Command{
 		stdoutPrintf(cmd, "Type: %s\n", issue.Type)
 		stdoutPrintf(cmd, "Priority: P%d\n", issue.Priority)
 		stdoutPrintf(cmd, "Status: %s\n", issue.Status)
+		for _, line := range issue.HoldDetails() {
+			stdoutPrintln(cmd, line)
+		}
 		if issue.ClaimedAt != nil {
 			stdoutPrintf(cmd, "Claimed at: %s\n", issue.ClaimedAt.Format("2006-01-02 15:04:05"))
 		}
@@ -72,7 +75,7 @@ var showCmd = &cobra.Command{
 			stdoutPrintln(cmd, "  none")
 		} else {
 			for _, child := range children {
-				stdoutPrintf(cmd, "  %s [%s P%d %s] %s\n", child.ID, child.Type, child.Priority, child.Status, child.Title)
+				stdoutPrintf(cmd, "  %s %s[%s P%d %s] %s\n", child.ID, holdCue(child), child.Type, child.Priority, child.Status, child.Title)
 			}
 		}
 

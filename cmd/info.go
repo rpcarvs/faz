@@ -12,12 +12,16 @@ var infoCmd = &cobra.Command{
 		}
 		defer func() { _ = sqlDB.Close() }()
 
-		openCount, completed, err := svc.Info()
+		openCount, heldCount, completed, err := svc.Info()
 		if err != nil {
 			return err
 		}
 
-		stdoutPrintf(cmd, "Open issues: %d\n", openCount)
+		if heldCount > 0 {
+			stdoutPrintf(cmd, "Open issues: %d (%d on hold)\n", openCount, heldCount)
+		} else {
+			stdoutPrintf(cmd, "Open issues: %d\n", openCount)
+		}
 		stdoutPrintln(cmd)
 		stdoutPrintln(cmd, "Latest completed (max 5):")
 		if len(completed) == 0 {

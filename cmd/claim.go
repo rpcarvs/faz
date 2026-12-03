@@ -34,6 +34,9 @@ var claimCmd = &cobra.Command{
 			if errors.Is(err, repo.ErrIssueTypeNotClaimable) {
 				return fmt.Errorf("this issue type cannot be claimed")
 			}
+			if errors.Is(err, repo.ErrIssueOnHold) {
+				return fmt.Errorf("issue %s is on hold and cannot be claimed", ids[0])
+			}
 			return err
 		}
 

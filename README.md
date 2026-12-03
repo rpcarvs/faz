@@ -215,6 +215,27 @@ Use `Tab` / `⇧+Tab` to cycle available epic scopes, `e` to filter by epic, `d`
 
 Use arrows or `hjkl` to move, `Enter` for task details, `r` to refresh, `o` for keybindings, and `q` to quit or close an open modal.
 
+## Hold work
+
+Use a hold to keep an issue that you do not want to work on now, without deleting it.
+
+```bash
+faz hold faz-ab12 --reason "waiting for API decision"
+faz hold faz-ab12 --reason "new reason"   # changes the reason, keeps the hold date
+faz unhold faz-ab12
+faz list --held                             # only held issues
+faz list --active                           # only issues not on hold
+```
+
+- Each command takes one issue ID. The reason is optional.
+- A hold on a parent issue also applies to all its children, including children added later. When you unhold the parent, each child keeps only its own hold.
+- A child can have its own hold. That hold stays after the parent is unheld. A child that is held only through its parent cannot be unheld alone.
+- A hold releases the claim of the issue and of its `in_progress` children. Unhold does not restore claims.
+- `faz ready` hides held issues and prints how many it hid. `faz claim` rejects them.
+- `faz close` removes the hold. You cannot hold a closed issue.
+- Lists show a red `[On Hold]` after the ID and put held issues last. `faz show` and the kanban details show the hold date and reason. `faz info` shows how many open issues are on hold.
+- Agents run `faz hold` and `faz unhold` only when the user asks.
+
 ## Storage model
 
 `faz init` creates:
@@ -224,8 +245,10 @@ Use arrows or `hjkl` to move, `Enter` for task details, `r` to refresh, `o` for 
 
 Main schema:
 
-- `issues`: lifecycle and hierarchy (`parent_id`)
+- `issues`: lifecycle, hierarchy (`parent_id`), and holds (`held_at`, `hold_reason`)
 - `dependencies`: issue graph (`issue_id` depends on `depends_on_id`)
+
+The database records its schema version. A new faz version upgrades an older database the next time it opens it. An older faz version refuses a database that a newer version upgraded. The hold columns use schema version 2.
 
 ## Core commands
 
@@ -250,6 +273,8 @@ faz show faz-ab12.0
 faz claim faz-ab12.0
 faz close faz-ab12.0
 faz reopen faz-ab12.0
+faz hold faz-ab12 --reason "waiting for API decision"
+faz unhold faz-ab12
 faz info
 faz -v
 ```
@@ -258,7 +283,7 @@ faz -v
 
 - `monitor --claimed` shows only claimed (`in_progress`) issues, without parent epics. Closed tasks disappear on refresh.
 - Press `q` to quit an interactive monitor immediately, or use Ctrl+C.
-- `ready` lists unblocked open non-epic issues that are not actively claimed.
+- `ready` lists unblocked open non-epic issues that are not actively claimed and not on hold.
 - `in_progress` is lease-based and can only be set via `faz claim`.
 - `faz claim` is for executable work items. Epics are not claimable.
 - If a task is already claimed, `faz claim` returns a non-zero exit code.

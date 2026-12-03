@@ -12,10 +12,11 @@ This skill does not require SDD and is not part of ordinary Faz sessions. Use th
 ## Establish scope and readiness
 
 1. Read Faz work, descriptions, dependencies, and claims using `faz info`, `faz ready`, `faz list`, and `faz show <id>`. Do not rely on previous chat context. Apply any task, epic, or plan selection supplied by the user.
-2. If there are no unfinished executable issues, stop and ask the user to prepare the epics, tasks, and dependencies before invoking this skill. Do not create an initial graph. Distinguish an empty or completed scope from work that exists but is blocked or claimed; an empty ready list alone does not mean no tasks exist. Report a missing or inaccessible Faz store instead of treating it as an empty queue.
+2. If there are no unfinished executable issues, stop and ask the user to prepare the epics, tasks, and dependencies before invoking this skill. Do not create an initial graph. Distinguish an empty or completed scope from work that exists but is blocked, claimed, or on hold; an empty ready list alone does not mean no tasks exist. Report a missing or inaccessible Faz store instead of treating it as an empty queue.
 3. Inspect dependencies and potential editing conflicts. Proceed when scope is clear. If independent workstreams make the intended scope ambiguous, confirm with the user even if those workstreams do not collide. Work without specs is equally valid. Do not expand into unrelated ready work or unapproved newly discovered issues.
-4. Read relevant project instructions and, for linked SDD work, the active plan and needed specifications. Stop affected work if requirements conflict or scope lacks approval. An unresolved `decision` issue requires a human decision, not an implementation worker.
-5. Confirm subagent execution is available. If unavailable, report the limitation and stop rather than silently implementing alone.
+4. Treat issues marked `[On Hold]`, directly or through their parent, as outside the executable scope. Do not dispatch or claim them, and do not hold or unhold issues unless the user asks. Report held work in the final report.
+5. Read relevant project instructions and, for linked SDD work, the active plan and needed specifications. Stop affected work if requirements conflict or scope lacks approval. An unresolved `decision` issue requires a human decision, not an implementation worker.
+6. Confirm subagent execution is available. If unavailable, report the limitation and stop rather than silently implementing alone.
 
 ## Delegate and supervise
 

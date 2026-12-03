@@ -243,17 +243,26 @@ func (s *IssueService) List(filter model.ListFilter) ([]model.Issue, error) {
 	return s.repo.ListIssues(filter)
 }
 
-// Info returns open issue count and latest completed items.
-func (s *IssueService) Info() (int64, []model.Issue, error) {
-	openCount, err := s.repo.OpenIssueCount()
+// Info returns the open issue count, the held part of it, and the latest completed items.
+func (s *IssueService) Info() (openCount int64, heldCount int64, completed []model.Issue, err error) {
+	openCount, err = s.repo.OpenIssueCount()
 	if err != nil {
-		return 0, nil, err
+		return 0, 0, nil, err
 	}
-	completed, err := s.repo.RecentCompleted(5)
+	heldCount, err = s.repo.HeldIssueCount()
 	if err != nil {
-		return 0, nil, err
+		return 0, 0, nil, err
 	}
-	return openCount, completed, nil
+	completed, err = s.repo.RecentCompleted(5)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	return openCount, heldCount, completed, nil
+}
+
+// HeldWorkCount returns the number of non-epic issues that faz ready hides because of a hold.
+func (s *IssueService) HeldWorkCount() (int64, error) {
+	return s.repo.HeldWorkCount()
 }
 
 // Children returns direct child issues for a parent.

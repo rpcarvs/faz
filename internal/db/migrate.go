@@ -6,8 +6,8 @@ import (
 	"fmt"
 )
 
-// schemaVersion covers the current tables, association columns, indexes and triggers.
-const schemaVersion = 1
+// schemaVersion covers the current tables, association and hold columns, indexes and triggers.
+const schemaVersion = 2
 
 // Migrate upgrades older databases and leaves current schemas read-only.
 func Migrate(db *sql.DB) error {
@@ -86,6 +86,8 @@ func migrateConnection(ctx context.Context, db migrationExecutor) error {
 			parent_id INTEGER,
 			plan_id TEXT,
 			work_id TEXT,
+			held_at DATETIME,
+			hold_reason TEXT,
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			closed_at DATETIME,
@@ -127,6 +129,23 @@ func migrateConnection(ctx context.Context, db migrationExecutor) error {
 	return nil
 }
 
+// issueColumn names an issues column that older databases can lack.
+type issueColumn struct {
+	name    string
+	sqlType string
+}
+
+// upgradeIssueColumns lists the columns that upgrades add, in the order they were introduced.
+var upgradeIssueColumns = []issueColumn{
+	{name: "public_id", sqlType: "TEXT"},
+	{name: "claimed_at", sqlType: "DATETIME"},
+	{name: "claim_expires_at", sqlType: "DATETIME"},
+	{name: "plan_id", sqlType: "TEXT"},
+	{name: "work_id", sqlType: "TEXT"},
+	{name: "held_at", sqlType: "DATETIME"},
+	{name: "hold_reason", sqlType: "TEXT"},
+}
+
 // ensureIssuesColumns adds missing issues columns and indexes for upgrades.
 func ensureIssuesColumns(ctx context.Context, db migrationExecutor) error {
 	rows, err := db.QueryContext(ctx, `PRAGMA table_info(issues);`)
@@ -135,11 +154,7 @@ func ensureIssuesColumns(ctx context.Context, db migrationExecutor) error {
 	}
 	defer func() { _ = rows.Close() }()
 
-	hasPublicID := false
-	hasClaimedAt := false
-	hasClaimExpiresAt := false
-	hasPlanID := false
-	hasWorkID := false
+	existing := make(map[string]struct{})
 	for rows.Next() {
 		var cid int
 		var name string
@@ -150,49 +165,18 @@ func ensureIssuesColumns(ctx context.Context, db migrationExecutor) error {
 		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &pk); err != nil {
 			return fmt.Errorf("scan issues table metadata: %w", err)
 		}
-		if name == "public_id" {
-			hasPublicID = true
-		}
-		if name == "claimed_at" {
-			hasClaimedAt = true
-		}
-		if name == "claim_expires_at" {
-			hasClaimExpiresAt = true
-		}
-		if name == "plan_id" {
-			hasPlanID = true
-		}
-		if name == "work_id" {
-			hasWorkID = true
-		}
+		existing[name] = struct{}{}
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("iterate issues table metadata: %w", err)
 	}
 
-	if !hasPublicID {
-		if _, err := db.ExecContext(ctx, `ALTER TABLE issues ADD COLUMN public_id TEXT`); err != nil {
-			return fmt.Errorf("add public_id column: %w", err)
+	for _, column := range upgradeIssueColumns {
+		if _, ok := existing[column.name]; ok {
+			continue
 		}
-	}
-	if !hasClaimedAt {
-		if _, err := db.ExecContext(ctx, `ALTER TABLE issues ADD COLUMN claimed_at DATETIME`); err != nil {
-			return fmt.Errorf("add claimed_at column: %w", err)
-		}
-	}
-	if !hasClaimExpiresAt {
-		if _, err := db.ExecContext(ctx, `ALTER TABLE issues ADD COLUMN claim_expires_at DATETIME`); err != nil {
-			return fmt.Errorf("add claim_expires_at column: %w", err)
-		}
-	}
-	if !hasPlanID {
-		if _, err := db.ExecContext(ctx, `ALTER TABLE issues ADD COLUMN plan_id TEXT`); err != nil {
-			return fmt.Errorf("add plan_id column: %w", err)
-		}
-	}
-	if !hasWorkID {
-		if _, err := db.ExecContext(ctx, `ALTER TABLE issues ADD COLUMN work_id TEXT`); err != nil {
-			return fmt.Errorf("add work_id column: %w", err)
+		if _, err := db.ExecContext(ctx, fmt.Sprintf(`ALTER TABLE issues ADD COLUMN %s %s`, column.name, column.sqlType)); err != nil {
+			return fmt.Errorf("add %s column: %w", column.name, err)
 		}
 	}
 

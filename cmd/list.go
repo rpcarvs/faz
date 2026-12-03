@@ -16,6 +16,8 @@ var (
 	listPlan     string
 	listWork     string
 	listAll      bool
+	listHeld     bool
+	listActive   bool
 )
 
 var listCmd = &cobra.Command{
@@ -49,6 +51,10 @@ var listCmd = &cobra.Command{
 			}
 			filter.PlanID = listPlan
 		}
+		if listHeld || listActive {
+			held := listHeld
+			filter.Held = &held
+		}
 		if cmd.Flags().Changed("work") {
 			if strings.TrimSpace(listWork) == "" {
 				return fmt.Errorf("work filter cannot be empty")
@@ -74,5 +80,8 @@ func init() {
 	listCmd.Flags().StringVar(&listPlan, "plan", "", "Filter by SDD plan identifier")
 	listCmd.Flags().StringVar(&listWork, "work", "", "Filter by SDD work identifier")
 	listCmd.Flags().BoolVar(&listAll, "all", false, "Include closed issues")
+	listCmd.Flags().BoolVar(&listHeld, "held", false, "Show only issues on hold, directly or through their parent")
+	listCmd.Flags().BoolVar(&listActive, "active", false, "Show only issues that are not on hold")
+	listCmd.MarkFlagsMutuallyExclusive("held", "active")
 	rootCmd.AddCommand(listCmd)
 }

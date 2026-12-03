@@ -120,7 +120,7 @@ func printIssueList(writer io.Writer, issues []model.Issue) {
 			title = colorizeEpic(title)
 		}
 
-		_, _ = fmt.Fprintf(writer, "%s %s %s %s - %s\n", symbol, issue.ID, priority, typeLabel, title)
+		_, _ = fmt.Fprintf(writer, "%s %s %s%s %s - %s\n", symbol, issue.ID, holdCue(issue), priority, typeLabel, title)
 	}
 }
 
@@ -162,6 +162,14 @@ func statusSymbol(status string) string {
 	default:
 		return "?"
 	}
+}
+
+// holdCue returns a red on-hold label with a trailing space for held issues, or an empty string.
+func holdCue(issue model.Issue) string {
+	if !issue.IsHeld() {
+		return ""
+	}
+	return ansiRed + "[On Hold]" + ansiReset + " "
 }
 
 // colorizeEpic applies epic-specific color styling for list output.

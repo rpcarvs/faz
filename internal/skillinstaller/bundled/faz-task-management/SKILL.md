@@ -85,9 +85,24 @@ When a bug is identified, including during a read-only review or investigation o
 
 During tracked implementation, also record discovered maintenance work or other inconsistencies as appropriate issues before fixing them. Do not silently expand the approved scope.
 
+### Work on hold
+
+A hold keeps an issue in Faz without work on it. Use a hold for deferred work instead of `faz delete` or `faz close`.
+
+Put an issue on hold only when the user tells you to defer it. Examples: "this is for later", "not now", "park this", "keep it, but do not do it now". If you do not know whether the user wants a hold, a close, or a delete, ask.
+
+- Run `faz hold <id> --reason "..."` and write the user's reason. Each command takes one ID.
+- To defer a whole epic, hold the epic. Its children are then on hold too, also children that you add later.
+- To change the reason, run `faz hold` again. The hold date does not change.
+- A hold releases active claims. `faz ready` does not show held issues, `faz claim` rejects them, and lists mark them `[On Hold]`.
+- Do not work on held issues. If held work blocks the current task, tell the user.
+- Run `faz unhold <id>` only when the user tells you to resume the work. A child that is on hold through its parent needs `faz unhold <parent-id>`.
+- `faz close` removes the hold. Run `faz list --held` to see all held work.
+
 ## Non-Negotiable Constraints
 
 - Never claim epics.
+- Never claim or work on issues on hold. See "Work on hold".
 - Another active skill does not by itself require the Faz lifecycle; apply the scope above.
 - Close epics after all children are closed and the epic is done.
 
@@ -106,6 +121,10 @@ During tracked implementation, also record discovered maintenance work or other 
 - Update scope: `faz update <id> --description "..."`
 - Close work: `faz close <id>`
 - Reopen if needed: `faz reopen <id>`
+- Put on hold (user request only): `faz hold <id> --reason "..."`
+- Remove a hold (user request only): `faz unhold <id>`
+- List held issues: `faz list --held`
+- List issues not on hold: `faz list --active`
 - Recap help: `faz recap`
 
 ## Execution Pattern

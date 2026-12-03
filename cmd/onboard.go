@@ -20,6 +20,7 @@ var onboardCmd = &cobra.Command{
 		stdoutPrintln(cmd, "- `faz claim <id>` - Claim work and mark in_progress")
 		stdoutPrintln(cmd, "- `faz show <id>` - Read details, children, and dependencies")
 		stdoutPrintln(cmd, "- `faz close <id>` - Complete work")
+		stdoutPrintln(cmd, "- `faz hold <id> --reason \"...\"` - Defer an issue when the user says it is for later; `faz unhold <id>` resumes it")
 		stdoutPrintln(cmd)
 		stdoutPrintln(cmd, "**Rules of use:**")
 		stdoutPrintln(cmd, "- Read-only questions, research, exploration, reviews, and diagnosis need no investigation task, claim, or Faz approval")
@@ -35,6 +36,7 @@ var onboardCmd = &cobra.Command{
 		stdoutPrintln(cmd, "- Claim exactly one non-epic issue before implementation, not for read-only assistance or bug filing")
 		stdoutPrintln(cmd, "- `in_progress` is set by `faz claim`, not by `faz update --status`")
 		stdoutPrintln(cmd, "- If `faz claim` says the issue is already claimed, pick another ready issue")
+		stdoutPrintln(cmd, "- Never claim or work on issues marked `[On Hold]`; hold or unhold issues only on the user's instruction")
 	},
 }
 

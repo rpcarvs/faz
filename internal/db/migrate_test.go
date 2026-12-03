@@ -103,3 +103,101 @@ func TestMigrateAddsOptionalSDDAssociationsToLegacyIssues(t *testing.T) {
 		}
 	}
 }
+
+// TestMigrateAddsHoldColumnsToVersionOneDatabase verifies the v1 to v2 upgrade keeps data and adds empty holds.
+func TestMigrateAddsHoldColumnsToVersionOneDatabase(t *testing.T) {
+	sqlDB, err := Open(t.TempDir() + "/v1.db")
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
+	defer func() { _ = sqlDB.Close() }()
+
+	statements := []string{
+		`CREATE TABLE issues (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			public_id TEXT UNIQUE,
+			title TEXT NOT NULL,
+			description TEXT NOT NULL DEFAULT '',
+			type TEXT NOT NULL,
+			priority INTEGER NOT NULL DEFAULT 2,
+			status TEXT NOT NULL DEFAULT 'open',
+			claimed_at DATETIME,
+			claim_expires_at DATETIME,
+			parent_id INTEGER,
+			plan_id TEXT,
+			work_id TEXT,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			closed_at DATETIME
+		)`,
+		`CREATE TABLE dependencies (issue_id INTEGER NOT NULL, depends_on_id INTEGER NOT NULL)`,
+		`INSERT INTO issues(id, public_id, title, type, plan_id, work_id) VALUES(1, 'faz-v1aa', 'epic', 'epic', 'PLAN01', 'W01')`,
+		`INSERT INTO issues(id, public_id, title, type, parent_id, status) VALUES(2, 'faz-v1aa.1', 'child', 'task', 1, 'closed')`,
+		`INSERT INTO dependencies(issue_id, depends_on_id) VALUES(2, 1)`,
+		`PRAGMA user_version = 1`,
+	}
+	for _, stmt := range statements {
+		if _, err := sqlDB.Exec(stmt); err != nil {
+			t.Fatalf("prepare v1 database: %v", err)
+		}
+	}
+
+	if err := Migrate(sqlDB); err != nil {
+		t.Fatalf("migrate v1 database: %v", err)
+	}
+	assertSchemaVersion(t, sqlDB, schemaVersion)
+
+	rows, err := sqlDB.Query(`SELECT public_id, status, plan_id, work_id, held_at, hold_reason FROM issues ORDER BY id`)
+	if err != nil {
+		t.Fatalf("read migrated issues: %v", err)
+	}
+	defer func() { _ = rows.Close() }()
+	got := make([]string, 0, 2)
+	for rows.Next() {
+		var publicID, status string
+		var planID, workID, heldAt, holdReason *string
+		if err := rows.Scan(&publicID, &status, &planID, &workID, &heldAt, &holdReason); err != nil {
+			t.Fatalf("scan migrated issue: %v", err)
+		}
+		if heldAt != nil || holdReason != nil {
+			t.Fatalf("%s hold = (%v, %v), want NULL values", publicID, heldAt, holdReason)
+		}
+		got = append(got, publicID+":"+status+":"+stringOrNull(planID)+":"+stringOrNull(workID))
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate migrated issues: %v", err)
+	}
+	want := "faz-v1aa:open:PLAN01:W01,faz-v1aa.1:closed:NULL:NULL"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("migrated issues = %q, want %q", strings.Join(got, ","), want)
+	}
+	var dependencyCount int
+	if err := sqlDB.QueryRow(`SELECT COUNT(*) FROM dependencies WHERE issue_id = 2 AND depends_on_id = 1`).Scan(&dependencyCount); err != nil {
+		t.Fatalf("read migrated dependency: %v", err)
+	}
+	if dependencyCount != 1 {
+		t.Fatalf("dependency count = %d, want 1", dependencyCount)
+	}
+
+	fresh, err := Open(t.TempDir() + "/fresh.db")
+	if err != nil {
+		t.Fatalf("open fresh database: %v", err)
+	}
+	defer func() { _ = fresh.Close() }()
+	if err := Migrate(fresh); err != nil {
+		t.Fatalf("migrate fresh database: %v", err)
+	}
+	for _, column := range []string{"held_at", "hold_reason"} {
+		if !issueColumnExists(t, fresh, column) {
+			t.Fatalf("fresh database lacks %s column", column)
+		}
+	}
+}
+
+// stringOrNull renders an optional string for compact assertions.
+func stringOrNull(value *string) string {
+	if value == nil {
+		return "NULL"
+	}
+	return *value
+}

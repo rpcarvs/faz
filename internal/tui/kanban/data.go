@@ -174,9 +174,12 @@ func sortColumnsNewestFirst(columns *scopeColumns) {
 	sortClosedIssuesNewestFirst(columns.Done)
 }
 
-// sortIssuesNewestFirst orders issues by creation time descending with ID fallback.
+// sortIssuesNewestFirst puts held issues last, then orders each group by creation time descending with ID fallback.
 func sortIssuesNewestFirst(issues []model.Issue) {
 	sort.SliceStable(issues, func(i, j int) bool {
+		if leftHeld, rightHeld := issues[i].IsHeld(), issues[j].IsHeld(); leftHeld != rightHeld {
+			return rightHeld
+		}
 		if issues[i].CreatedAt.Equal(issues[j].CreatedAt) {
 			return issues[i].ID > issues[j].ID
 		}

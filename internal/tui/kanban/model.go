@@ -46,7 +46,14 @@ var (
 	cardMetaSel   = lipgloss.AdaptiveColor{Light: "234", Dark: "251"}
 	modalBg       = lipgloss.AdaptiveColor{Light: "254", Dark: "235"}
 	modalFg       = lipgloss.AdaptiveColor{Light: "235", Dark: "252"}
+	holdFg        = lipgloss.AdaptiveColor{Light: "160", Dark: "203"}
 )
+
+// holdLabel is the cue shown for issues on hold.
+const holdLabel = "[On Hold]"
+
+// cardContentHeight is the number of text rows inside a card border.
+const cardContentHeight = 5
 
 type catalogLoadedMsg struct {
 	catalog Catalog
@@ -891,7 +898,7 @@ func (m Model) renderCard(issue model.Issue, selected bool, width int) string {
 
 	cardStyle := lipgloss.NewStyle().
 		Width(maxInt(1, width-2)).
-		Height(5).
+		Height(cardContentHeight).
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(borderColor).
 		Background(bgColor).
@@ -908,12 +915,21 @@ func (m Model) renderCard(issue model.Issue, selected bool, width int) string {
 	}
 	metaStyle := lineStyle.Foreground(metaColor)
 
-	content := lipgloss.JoinVertical(
-		lipgloss.Left,
-		titleStyle.Render(title),
+	titleBlock := titleStyle.Render(title)
+	rows := []string{
+		titleBlock,
 		lineStyle.Render(""),
 		metaStyle.Render(truncateLine(meta, contentWidth)),
-	)
+	}
+	if issue.IsHeld() {
+		// The hold cue takes the bottom row; empty rows fill the space above it.
+		for used := lipgloss.Height(titleBlock) + 2; used < cardContentHeight-1; used++ {
+			rows = append(rows, lineStyle.Render(""))
+		}
+		holdStyle := lineStyle.Foreground(holdFg).Bold(true).Align(lipgloss.Right)
+		rows = append(rows, holdStyle.Render(truncateLine(holdLabel, contentWidth)))
+	}
+	content := lipgloss.JoinVertical(lipgloss.Left, rows...)
 	return lipgloss.PlaceHorizontal(width, lipgloss.Center, cardStyle.Render(content))
 }
 
@@ -970,6 +986,10 @@ func (m Model) renderPicker() string {
 		if i == m.pickerIndex {
 			prefix = "> "
 		}
+		if m.catalog.Epics[scope.Key].IsHeld() {
+			lines = append(lines, heldPickerRow(prefix, scope.Title, width-4))
+			continue
+		}
 		lines = append(lines, prefix+scope.Title)
 	}
 	lines = append(lines, "", "Enter select • Esc/q close • a all", "c "+m.closedEpicAction()+" closed epics")
@@ -982,6 +1002,14 @@ func (m Model) renderPicker() string {
 		Foreground(modalFg).
 		Render(strings.Join(lines, "\n"))
 	return box
+}
+
+// heldPickerRow renders a picker row for a held epic with the red hold label after the title.
+// It truncates the title so that the label stays complete inside width.
+func heldPickerRow(prefix, title string, width int) string {
+	label := lipgloss.NewStyle().Foreground(holdFg).Background(modalBg).Bold(true).Render(holdLabel)
+	titleWidth := width - lipgloss.Width(prefix) - lipgloss.Width(holdLabel) - 1
+	return prefix + truncateLine(title, titleWidth) + " " + label
 }
 
 // pickerListHeight caps the visible scope rows so the picker fits the terminal.
@@ -1140,11 +1168,14 @@ func (m Model) detailsModalLines(issue model.Issue, details issueDetails) []stri
 		fmt.Sprintf("Type: %s", issue.Type),
 		fmt.Sprintf("Priority: P%d", issue.Priority),
 		fmt.Sprintf("Status: %s", issue.Status),
+	}
+	lines = append(lines, issue.HoldDetails()...)
+	lines = append(lines,
 		fmt.Sprintf("Epic: %s", parentTitle),
 		"",
 		issue.Description,
 		"",
-	}
+	)
 	switch {
 	case details.Loading:
 		lines = append(lines, "Loading dependencies...")
@@ -1325,6 +1356,9 @@ func (m Model) epicModalLines() []string {
 			fmt.Sprintf("Type: %s", epic.Type),
 			fmt.Sprintf("Priority: P%d", epic.Priority),
 			fmt.Sprintf("Status: %s", epic.Status),
+		)
+		lines = append(lines, epic.HoldDetails()...)
+		lines = append(lines,
 			"",
 			epic.Description,
 		)
@@ -1512,8 +1546,12 @@ func fitLines(text string, width, maxLines int) string {
 		return strings.Join(parts, "\n")
 	}
 	parts = parts[:maxLines]
-	last := truncateLine(parts[len(parts)-1], width)
-	parts[len(parts)-1] = strings.TrimRight(last, " ") + "…"
+	// Keep one cell for the ellipsis, so the last kept row never exceeds width.
+	last := []rune(strings.TrimRight(parts[len(parts)-1], " "))
+	if len(last) > width-1 {
+		last = last[:width-1]
+	}
+	parts[len(parts)-1] = string(last) + "…"
 	return strings.Join(parts, "\n")
 }
 

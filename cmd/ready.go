@@ -4,7 +4,7 @@ import "github.com/spf13/cobra"
 
 var readyCmd = &cobra.Command{
 	Use:   "ready",
-	Short: "List unblocked open work",
+	Short: "List unblocked open work that is not on hold",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		svc, sqlDB, err := openService()
 		if err != nil {
@@ -17,11 +17,22 @@ var readyCmd = &cobra.Command{
 			return err
 		}
 
+		heldCount, err := svc.HeldWorkCount()
+		if err != nil {
+			return err
+		}
+
 		if len(issues) == 0 {
 			stdoutPrintln(cmd, "No ready work")
-			return nil
+		} else {
+			printIssueList(cmd.OutOrStdout(), issues)
 		}
-		printIssueList(cmd.OutOrStdout(), issues)
+		switch {
+		case heldCount == 1:
+			stdoutPrintln(cmd, "1 held issue is not shown (faz list --held)")
+		case heldCount > 1:
+			stdoutPrintf(cmd, "%d held issues are not shown (faz list --held)\n", heldCount)
+		}
 		return nil
 	},
 }

@@ -19,6 +19,7 @@ type IssueRepo struct {
 
 var ErrIssueAlreadyClaimed = errors.New("issue is already claimed")
 var ErrIssueTypeNotClaimable = errors.New("issue type is not claimable")
+var ErrIssueOnHold = errors.New("issue is on hold")
 
 const (
 	maxWriteAttempts = 8
@@ -27,7 +28,17 @@ const (
 
 const issueSelectColumns = `i.id, i.public_id, i.title, i.description, i.type, i.priority, i.status,
 	       i.claimed_at, i.claim_expires_at, i.parent_id, p.public_id, i.plan_id, i.work_id,
+	       i.held_at, i.hold_reason, p.held_at, p.hold_reason,
 	       i.created_at, i.updated_at, i.closed_at`
+
+// closeLifecycleSet lists the column changes that every move to closed applies.
+const closeLifecycleSet = `closed_at = CURRENT_TIMESTAMP, claimed_at = NULL, claim_expires_at = NULL, held_at = NULL, hold_reason = NULL`
+
+// reopenLifecycleSet lists the column changes that every move to open applies.
+const reopenLifecycleSet = `closed_at = NULL, claimed_at = NULL, claim_expires_at = NULL`
+
+// heldCondition matches open issues on hold directly or through the parent joined as p.
+const heldCondition = `(i.status != 'closed' AND (i.held_at IS NOT NULL OR p.held_at IS NOT NULL))`
 
 // NewIssueRepo builds a repository backed by sqlite.
 func NewIssueRepo(db *sql.DB) *IssueRepo {
@@ -87,6 +98,10 @@ func (r *IssueRepo) GetIssue(publicID string) (model.Issue, error) {
 			&issue.ParentID,
 			&issue.PlanID,
 			&issue.WorkID,
+			&issue.HeldAt,
+			&issue.HoldReason,
+			&issue.ParentHeldAt,
+			&issue.ParentHoldReason,
 			&issue.CreatedAt,
 			&issue.UpdatedAt,
 			&issue.ClosedAt,
@@ -152,14 +167,14 @@ func (r *IssueRepo) NextChildIndex(parentPublicID string) (int, error) {
 	}
 }
 
-// ListChildren returns direct child issues.
+// ListChildren returns direct child issues, with held children last.
 func (r *IssueRepo) ListChildren(parentPublicID string) ([]model.Issue, error) {
 	rows, err := r.db.Query(fmt.Sprintf(`
 		SELECT %s
 		FROM issues i
 		JOIN issues p ON p.id = i.parent_id
 		WHERE p.public_id = ?
-		ORDER BY i.priority ASC, i.id ASC`, issueSelectColumns), parentPublicID)
+		ORDER BY %s ASC, i.priority ASC, i.id ASC`, issueSelectColumns, heldCondition), parentPublicID)
 	if err != nil {
 		return nil, fmt.Errorf("query child issues: %w", err)
 	}
@@ -205,6 +220,7 @@ func (r *IssueRepo) ListDependents(publicID string) ([]model.Issue, error) {
 }
 
 // ListIssues returns issues filtered by optional criteria.
+// Held issues come last; the epic and child order applies inside each group.
 func (r *IssueRepo) ListIssues(filter model.ListFilter) ([]model.Issue, error) {
 	query := `
 		SELECT ` + issueSelectColumns + `
@@ -241,12 +257,20 @@ func (r *IssueRepo) ListIssues(filter model.ListFilter) ([]model.Issue, error) {
 		where = append(where, "i.work_id = ?")
 		args = append(args, filter.WorkID)
 	}
+	if filter.Held != nil {
+		if *filter.Held {
+			where = append(where, heldCondition)
+		} else {
+			where = append(where, "NOT "+heldCondition)
+		}
+	}
 
 	if len(where) > 0 {
 		query = query + " WHERE " + strings.Join(where, " AND ")
 	}
 	query = query + `
 		ORDER BY
+			` + heldCondition + ` ASC,
 			CASE
 				WHEN root.type = 'epic' AND root.title GLOB 'E[0-9]*:*'
 					THEN printf('0-%09d', CAST(SUBSTR(root.title, 2, INSTR(root.title, ':') - 2) AS INTEGER))
@@ -318,11 +342,21 @@ func (r *IssueRepo) UpdateIssue(publicID string, fields map[string]any) error {
 			}
 			setClauses = append(setClauses, "parent_id = ?")
 			args = append(args, parentIssue.InternalID)
+			if parentIssue.HeldAt != nil {
+				setClauses = append(setClauses, releaseClaimClauses(fields)...)
+			}
 			continue
 		}
 
 		setClauses = append(setClauses, fmt.Sprintf("%s = ?", column))
 		args = append(args, fields[column])
+		if column == "status" {
+			clauses, err := statusLifecycleClauses(fields[column])
+			if err != nil {
+				return err
+			}
+			setClauses = append(setClauses, clauses...)
+		}
 	}
 	args = append(args, publicID)
 
@@ -343,14 +377,36 @@ func (r *IssueRepo) UpdateIssue(publicID string, fields map[string]any) error {
 	return nil
 }
 
-// CloseIssue marks an issue as closed.
+// releaseClaimClauses returns SET clauses that move an in_progress issue back to open without its claim.
+// An explicit status in fields already clears the claim through statusLifecycleClauses, so it returns none.
+func releaseClaimClauses(fields map[string]any) []string {
+	if _, ok := fields["status"]; ok {
+		return nil
+	}
+	return []string{
+		"claimed_at = CASE WHEN status = 'in_progress' THEN NULL ELSE claimed_at END",
+		"claim_expires_at = CASE WHEN status = 'in_progress' THEN NULL ELSE claim_expires_at END",
+		"status = CASE WHEN status = 'in_progress' THEN 'open' ELSE status END",
+	}
+}
+
+// statusLifecycleClauses returns the SET clauses that make a status update match faz close or faz reopen.
+func statusLifecycleClauses(status any) ([]string, error) {
+	switch status {
+	case "closed":
+		return []string{closeLifecycleSet}, nil
+	case "open":
+		return []string{reopenLifecycleSet}, nil
+	default:
+		return nil, fmt.Errorf("unsupported status update %v", status)
+	}
+}
+
+// CloseIssue marks an issue as closed and removes its claim and hold.
 func (r *IssueRepo) CloseIssue(publicID string) error {
 	result, err := r.execWithRetry(
 		`UPDATE issues
-			 SET status = 'closed',
-		     closed_at = CURRENT_TIMESTAMP,
-		     claimed_at = NULL,
-		     claim_expires_at = NULL
+			 SET status = 'closed', `+closeLifecycleSet+`
 		 WHERE public_id = ?`, publicID,
 	)
 	if err != nil {
@@ -371,10 +427,7 @@ func (r *IssueRepo) CloseIssue(publicID string) error {
 func (r *IssueRepo) ReopenIssue(publicID string) error {
 	result, err := r.execWithRetry(
 		`UPDATE issues
-			 SET status = 'open',
-		     closed_at = NULL,
-		     claimed_at = NULL,
-		     claim_expires_at = NULL
+			 SET status = 'open', `+reopenLifecycleSet+`
 		 WHERE public_id = ?`, publicID,
 	)
 	if err != nil {
@@ -436,7 +489,7 @@ func (r *IssueRepo) RemoveDependency(issueID, dependsOnID string) error {
 	return nil
 }
 
-// ReadyIssues lists open work with no open blockers.
+// ReadyIssues lists open work with no open blockers that is not on hold directly or through its parent.
 func (r *IssueRepo) ReadyIssues() ([]model.Issue, error) {
 	rows, err := r.db.Query(fmt.Sprintf(`
 		SELECT %s
@@ -445,6 +498,8 @@ func (r *IssueRepo) ReadyIssues() ([]model.Issue, error) {
 		WHERE i.status IN ('open', 'in_progress')
 		  AND (i.claim_expires_at IS NULL OR i.claim_expires_at <= CURRENT_TIMESTAMP)
 		  AND i.type != 'epic'
+		  AND i.held_at IS NULL
+		  AND p.held_at IS NULL
 		  AND NOT EXISTS (
 			SELECT 1
 			FROM dependencies d
@@ -466,6 +521,27 @@ func (r *IssueRepo) OpenIssueCount() (int64, error) {
 	var count int64
 	if err := r.db.QueryRow(`SELECT COUNT(*) FROM issues WHERE status != 'closed'`).Scan(&count); err != nil {
 		return 0, fmt.Errorf("count open issues: %w", err)
+	}
+	return count, nil
+}
+
+// HeldIssueCount returns the number of open issues on hold directly or through their parent, epics included.
+func (r *IssueRepo) HeldIssueCount() (int64, error) {
+	return r.countHeld(``)
+}
+
+// HeldWorkCount returns the number of open non-epic issues on hold directly or through their parent.
+// These are the issues that ReadyIssues hides because of a hold; blockers and claims are not considered.
+func (r *IssueRepo) HeldWorkCount() (int64, error) {
+	return r.countHeld(` AND i.type != 'epic'`)
+}
+
+// countHeld counts held issues that also match the extra SQL condition.
+func (r *IssueRepo) countHeld(extraCondition string) (int64, error) {
+	var count int64
+	query := `SELECT COUNT(*) FROM issues i LEFT JOIN issues p ON p.id = i.parent_id WHERE ` + heldCondition + extraCondition
+	if err := r.db.QueryRow(query).Scan(&count); err != nil {
+		return 0, fmt.Errorf("count held issues: %w", err)
 	}
 	return count, nil
 }
@@ -506,6 +582,10 @@ func scanIssues(rows *sql.Rows) ([]model.Issue, error) {
 			&issue.ParentID,
 			&issue.PlanID,
 			&issue.WorkID,
+			&issue.HeldAt,
+			&issue.HoldReason,
+			&issue.ParentHeldAt,
+			&issue.ParentHoldReason,
 			&issue.CreatedAt,
 			&issue.UpdatedAt,
 			&issue.ClosedAt,
@@ -522,6 +602,7 @@ func scanIssues(rows *sql.Rows) ([]model.Issue, error) {
 }
 
 // ClaimIssue atomically claims an issue by moving it to in_progress with a TTL.
+// Closed issues, epics and issues on hold directly or through their parent are not claimable.
 func (r *IssueRepo) ClaimIssue(publicID string, lease time.Duration) error {
 	modifier := fmt.Sprintf("+%d seconds", int(lease.Seconds()))
 	result, err := r.execWithRetry(
@@ -532,6 +613,11 @@ func (r *IssueRepo) ClaimIssue(publicID string, lease time.Duration) error {
 		 WHERE public_id = ?
 		   AND status != 'closed'
 		   AND type != 'epic'
+		   AND held_at IS NULL
+		   AND NOT EXISTS (
+			SELECT 1 FROM issues parent
+			WHERE parent.id = issues.parent_id AND parent.held_at IS NOT NULL
+		   )
 		   AND (
 			(claim_expires_at IS NULL)
 			OR (claim_expires_at <= CURRENT_TIMESTAMP)
@@ -560,6 +646,9 @@ func (r *IssueRepo) ClaimIssue(publicID string, lease time.Duration) error {
 	}
 	if issue.Type == "epic" {
 		return ErrIssueTypeNotClaimable
+	}
+	if issue.IsHeld() {
+		return ErrIssueOnHold
 	}
 	if issue.ClaimExpiresAt != nil && issue.ClaimExpiresAt.After(time.Now()) {
 		return ErrIssueAlreadyClaimed
