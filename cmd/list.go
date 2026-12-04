@@ -75,7 +75,7 @@ var listCmd = &cobra.Command{
 func init() {
 	listCmd.Flags().StringVar(&listType, "type", "", "Filter by issue type")
 	listCmd.Flags().StringVar(&listStatus, "status", "", "Filter by issue status")
-	listCmd.Flags().IntVar(&listPriority, "priority", 2, "Filter by priority (0-3)")
+	listCmd.Flags().IntVar(&listPriority, "priority", 0, "Filter by priority (0-3); no priority filter when omitted")
 	listCmd.Flags().StringVar(&listParent, "parent", "", "Filter by parent ID")
 	listCmd.Flags().StringVar(&listPlan, "plan", "", "Filter by SDD plan identifier")
 	listCmd.Flags().StringVar(&listWork, "work", "", "Filter by SDD work identifier")

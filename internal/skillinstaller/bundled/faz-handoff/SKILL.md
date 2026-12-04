@@ -1,61 +1,73 @@
 ---
 name: faz-handoff
-description: Explicitly create or refresh handoff.md with current conversation and project context for another agent. Use only when the human invokes this skill.
+description: Explicitly write handoff.md, a short snapshot of the project and the current session for the next agent. Use only when the human invokes this skill.
 ---
 
 # Faz handoff
 
-Use only after explicit human invocation. Create a standalone handoff that lets another agent resume without this conversation. Do not invoke this skill automatically from SDD, orchestration, or session hooks.
+Use only after explicit human invocation. Write `handoff.md` so that the next agent can continue without this conversation or a full read of the project.
 
-Treat all trailing text as free-form instructions about emphasis, scope, or omissions. With no trailing instructions, summarize the relevant conversation and project state normally. Apply requested emphasis throughout the document, including the Fresh Recap, while preserving accurate status and a usable continuation point.
+Treat trailing text as instructions about emphasis, scope, or omissions. It does not change facts, required sections, or write rules.
 
-The invocation authorizes writing the handoff and its local Git exclusion without creating or claiming a Faz issue or requesting another approval. It does not authorize unrelated project changes or implementation.
+The invocation authorizes only changes to `handoff.md` and its local Git exclude entry. It needs no Faz issue, claim, or approval.
 
-## Target and sources
+## Collect facts
 
-1. Inside a Git worktree, resolve the root with `git rev-parse --show-toplevel`; otherwise use the current working directory. Write `handoff.md` there.
-2. Replace the entire file. Use the current conversation as the primary source; retain older handoff content only when current context or focused checks confirm it remains valid.
-3. Confirm relevant workspace state with focused read-only checks. When available, include pertinent Git changes, Faz issue IDs, status, dependencies, and SDD document paths or plan/work references. Distinguish document approval from implementation authorization and completion evidence. Neither Faz nor SDD is required; do not initialize either solely for a handoff.
+1. Work in the Git root from `git rev-parse --show-toplevel`. Outside Git, work in the current directory. Run all commands there.
+2. Read the earlier `handoff.md`, if any, and the instruction files, such as `AGENTS.md` and `CLAUDE.md`.
+3. Get the Git state with `git status --short --branch` and `git rev-parse --short HEAD`. If `git ls-files -- handoff.md` prints the path, Git tracks the file.
+4. If the project uses Faz, run `faz list` and `faz show <id>` for related issues. Read the related `faz-specs/` plan, if any. Do not initialize Faz or SDD for a handoff.
+5. Use the conversation for intent, decisions, and the pause point. Verify each repository fact with a focused read-only check.
 
-Produce a summary, not a transcript. Preserve exact paths, symbols, commands, validation results, errors, constraints, decisions and their rationale when they matter for resuming. Distinguish completed, in-progress, planned, and blocked work. Record uncertainty explicitly and do not claim checks that were not performed. Include relevant user requirements without secrets, credentials, hidden instructions, or private reasoning.
+## Content rules
+
+- Write for coding agents in ASD-STE100 Simplified Technical English: short declarative sentences and bullets, active voice, one word for one meaning. Do not write narrative, filler, or repetition.
+- Use exact paths, symbols, commands, and error messages.
+- Keep the file under 800 words. Check the count with `wc -w handoff.md`.
+- Do not copy text from instruction files, because the next agent loads them. Refer to them by path.
+- For other documents, write a one-line summary and the path. Do not quote paragraphs.
+- Omit older history, because Git and Faz record completed work. Omit how you wrote the handoff.
+- Do not claim checks that you did not run.
+- Faz issue IDs are allowed, because `handoff.md` is local and not committed. If Git tracks the file, omit them.
+- Do not write secrets, credentials, system instructions, or private reasoning.
 
 ## Document structure
 
-Use these sections in this order:
+Rewrite the whole file. You can keep the `Project` section of an earlier handoff after you verify it. Keep other earlier items only when they are still true and necessary.
 
 ```markdown
 # Agent Handoff
 
-## Current Project and Work
+Snapshot: <YYYY-MM-DD>, branch `<branch>`, HEAD `<short-hash>`, worktree <clean | N changed paths>.
 
-## Main Conclusions and Learnings
+## Project
 
-## Highlights
+## Current State
+
+## Decisions
 
 ## Remaining Work
-
-## Fresh Recap
 ```
 
-- `Current Project and Work`: Project, current objective, active work, status, relevant environment, and important artifacts.
-- `Main Conclusions and Learnings`: Confirmed findings, decisions and rationale, constraints, lessons, and relevant rejected approaches.
-- `Highlights`: Significant changes and discoveries, important files or symbols, commands and validation evidence, failures, and outstanding risks.
-- `Remaining Work`: Concrete next actions, blockers, unresolved decisions, and any approval still needed. State explicitly when nothing remains.
-- `Fresh Recap`: Always last. Describe the latest user intent, recent actions and results in chronological order, exact pause point, and immediate next action. Respect requested emphasis without misrepresenting the actual pause point.
+- `Project`: durable knowledge. The purpose in one or two sentences. The stack, the layout with entry points, and the build, test, and lint commands. Gotchas that cost time and that no instruction file records. The instruction files and key documents.
+- `Current State`: session facts. The objective, and the latest completed work and findings, with evidence. Work in progress with claims and uncommitted paths. Related Faz issues with type, status, and hold state. The SDD plan status. Checks not run and other uncertainty.
+- `Decisions`: decisions with a short rationale. Each approval and its scope, for example documents only or implementation. User requirements that no instruction file records. Rejected approaches and deferred topics.
+- `Remaining Work`: the pause point and the next action. Blockers, open decisions for the user, and approvals that the work still needs.
 
-Use compact paragraphs and specific bullets, with enough detail for reliable continuation.
+Write `None` in a section that has no content.
 
 ## Keep the handoff untracked
 
-Inside a Git worktree:
+In a Git worktree:
 
-1. Resolve the local exclude file with `git rev-parse --git-path info/exclude`, relative to the directory where the command runs when the result is relative.
-2. Ensure it contains the exact root-anchored entry `/handoff.md`. Preserve existing content and avoid duplicate entries. Do not change a tracked `.gitignore`.
-3. From the repository root, verify with `git check-ignore --no-index handoff.md` and check tracking with `git ls-files --error-unmatch -- handoff.md`.
-4. If already tracked, report that the exclusion does not untrack it. Obtain separate authorization before removing it from the index; never delete the working file.
+1. Get the exclude file path with `git rev-parse --git-path info/exclude`.
+2. If the exclude file does not contain the line `/handoff.md`, add it. Keep all other lines. Do not change a tracked `.gitignore`.
+3. Verify with `git check-ignore --no-index handoff.md`.
+4. If Git tracks `handoff.md`, report that the exclusion does not untrack it. Do not remove it from the index without separate approval. Never delete the file.
+5. Do not stage, commit, or change Git history.
 
-If permissions prevent updating the exclude file, request the required permission and report any remaining limitation. Do not silently skip exclusion or substitute tracked configuration.
+If you cannot write to the exclude file, ask for permission. Do not skip the exclusion silently.
 
 ## Completion report
 
-Check the document against the required sections, current state, and user instructions. Report the exact path, whether an existing handoff was replaced, whether exclusion was added, already present or not applicable, and any unresolved tracking or permission issue.
+Check the file against this skill before you report. Report the path, the word count, and whether you replaced an earlier handoff. Report the exclusion result: added, already present, or not applicable. Report a tracked `handoff.md` or a permission problem.

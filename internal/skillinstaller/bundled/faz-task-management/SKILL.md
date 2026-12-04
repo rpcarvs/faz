@@ -13,6 +13,8 @@ Read-only questions, research, file inspection, codebase exploration, reviews, a
 
 When creating or updating files under `faz-specs/`, exclude Faz issue IDs from every section, including decision and revision notes. Committed documents must be understandable without the uncommitted `.faz/` database. Preserve substantive information and document references; keep issue provenance in Faz. This applies during ordinary implementation as well as SDD.
 
+Do not write Faz issue IDs in code, comments, or other committed files. They exist only in the local `.faz/` database.
+
 When preparing implementation, inspect first, then create or reuse tasks for the planned changes. Obtain approval before implementation.
 
 - Run `faz claim <id>` successfully before changing project deliverables.
@@ -141,7 +143,7 @@ Use this pattern for implementation requests.
 
 ## Subagent Requirement
 
-For implementation subagents, include this skill text and assign each a specific Faz task ID. Read-only subagents need no task or claim; ensure their identified bugs are filed. Subagents do not inherit local skills automatically.
+For implementation subagents, include this skill text and assign each a specific Faz task ID. Under `faz-orchestration`, its worker brief template replaces the skill text. Read-only subagents need no task or claim; ensure their identified bugs are filed. Subagents do not inherit local skills automatically.
 
 ## Failure Protocol
 

@@ -1,54 +1,51 @@
 # PLANnn: Short plan title
 
-Approval: Awaiting human approval
+Approval: Revision 1 awaits approval
 Implementation: Not started
 Revision: 1
-Last reviewed: YYYY-MM-DD
 
 ## Document maintenance
 
-Keep this section in the generated document. Do not include Faz issue IDs
-anywhere, including decisions, revisions, reviews, or completion records.
-This document is committed; the local `.faz/` database is not available to
-other developers. Record decisions, rationale, dates, approvals, and
-verification evidence directly. Document references such as PLAN04, R01,
-W01, and AC01 are valid. Keep issue provenance and task mappings in Faz.
+Keep this section. Do not write Faz issue IDs in this document, also not in
+decisions, revisions, reviews, or completion records. This document is
+committed, and other developers do not have the local `.faz/` database.
+Write decisions, rationale, dates, approvals, and verification evidence here.
+References such as PLAN04, R01, W01, and AC01 are valid. Keep issue
+provenance and task mappings in Faz.
 
 ## Purpose and scope
 
-State the approved problem, intended outcome, and boundaries. This plan describes outcomes, not a required Faz issue decomposition. Agents choose the appropriate issue types, hierarchy, and number of work items as implementation proceeds.
+State the approved problem, the intended result, and the boundaries.
 
 ## Scope exclusions
 
-List intentionally excluded behavior, deferred work, and assumptions that need separate approval before expansion.
+List excluded behavior, deferred work, and assumptions that need a separate approval.
 
 ## Completion summary
 
-Whole-plan completion: Not verified
-
-Retain the following close-out instructions in the generated plan. Implementation agents follow them without invoking the SDD skill. Do not infer completion from closed Faz tasks or mirror task counts.
-
 ### Close-out instructions
 
-1. Keep `Implementation: Not started` until authorized implementation begins, then set `In progress`. Record dated evidence by outcome, including partial verification and remaining acceptance checks. Do not alter approved requirements while recording progress.
-2. Verify every applicable acceptance criterion. Human validation is required when a criterion calls for it or the agent determines human testing or confirmation is needed. Record what to check and why. When ready for that review, set `Implementation: Awaiting human validation` and ask the human; the requested confirmation now gates completion.
-3. If the human reports a failure before completion, record it, return to `In progress`, and create or reopen Faz work linked to this plan and outcome. Correct it, repeat relevant verification, and request human revalidation. Preserve earlier evidence and record corrections. Fixing approved behavior needs no scope revision; changed requirements need an approved revision to this unfinished plan.
-4. Once all applicable criteria pass and any requested human validation is confirmed, record dated whole-plan evidence and the human confirmation, if applicable. Update `Whole-plan completion` to `Verified` with the date and `Implementation` to `Implemented` before reporting completion. Clear contextual confirmation such as "it works" confirms the requested checks, not unrelated unverified criteria. Without required or requested human validation, agent verification is sufficient.
-5. `Approval` and `Revision` concern document-scope approval, not implementation acceptance; completion evidence alone does not change them. After `Implemented`, keep this plan as a historical record. New issues, including discrepancies found by reconciliation, require a new explicitly invoked SDD plan or ordinary Faz work outside this plan; do not reopen or edit this plan for them.
+Keep these instructions. The agent that implements the plan follows them without the SDD skill. Under orchestration, only the orchestrator edits this plan. Do not change approved requirements when you record progress.
 
-### Outcome completion records
+1. When authorized implementation starts, set `Implementation: In progress`.
+2. Record dated evidence for each outcome under Completion records, also partial results and open checks. Closed Faz issues do not prove completion. Do not copy Faz task lists or counts.
+3. Held Faz work is deferred. Its outcome stays unverified until the work is done or an approved revision removes it from this plan.
+4. A human check is necessary when a criterion asks for it, or when you find that a human must test or confirm a result. Record what the human must check and why. Set `Implementation: Awaiting human validation` and ask the human. The check then gates completion.
+5. If the human reports a failure, record it and set `Implementation: In progress`. Create or reopen Faz work for this plan and outcome. Correct the defect, verify again, and ask for the check again. Keep the earlier evidence. A correction of approved behavior needs no scope revision. A changed requirement needs an approved revision of this plan.
+6. When all applicable criteria pass and the human confirmed each requested check, record dated whole-plan evidence and the confirmation. Then set `Implementation: Implemented YYYY-MM-DD` and report completion. A clear confirmation such as "it works" covers only the requested checks. Without a requested check, agent verification is sufficient.
+7. `Approval` and `Revision` record document approval, not implementation results. After `Implemented`, this plan is a historical record. Do not reopen or edit it for new issues or reconciliation results. Use a new SDD plan or ordinary Faz work.
 
-Record each outcome's date, verification evidence, and remaining applicable criteria here. Include pending human checks and their eventual confirmation or reported failures.
+### Completion records
+
+Record for each outcome the date, the evidence, the open criteria, and the human checks with their results.
 
 ## Requirements
 
-- R01: Brief statement of the requirement this plan addresses.
+- R01: Summary of the `SPECS.md` requirement that this plan addresses.
 
 ## Work outcomes
 
-Wxx entries describe outcomes, not Faz task slots. Agents choose and evolve the issue types, hierarchy, count, and dependencies required to deliver them. Several work items may contribute to one outcome, and implementation may add bugs or other necessary work.
-
-List only real outcome prerequisites, not a preferred implementation order. Independent portions of dependent outcomes may proceed in parallel.
+Keep this note. Wxx entries are outcomes, not Faz task slots. Agents choose the issue types, hierarchy, count, and dependencies, and can add bugs or other work. Outcome dependencies are real prerequisites, not an order. Independent parts of dependent outcomes can proceed in parallel. Keep the table and the outcome subsections consistent.
 
 | Outcome | Depends on | Requirements |
 | --- | --- | --- |
@@ -56,7 +53,7 @@ List only real outcome prerequisites, not a preferred implementation order. Inde
 
 ### W01 Short outcome title
 
-Describe the product or technical outcome and its boundaries. Do not prescribe Faz task IDs, issue types, counts, or an epic structure.
+Describe the outcome and its boundaries. Do not name Faz issues, issue types, counts, or epics.
 
 Expected result: State the observable result when this outcome is complete.
 
@@ -68,14 +65,12 @@ Verification: AC01
 
 ## Code boundaries
 
-- Identify the expected components, packages, services, or external boundaries. These are guidance, not a prohibition on justified refactoring. Identify shared-file or shared-resource constraints that affect parallel implementation.
+- Domain or component: the outcomes that change it, its modules or paths, and the shared files or resources that limit parallel work. These are guidance, not a ban on a justified refactor.
 
 ## Acceptance and verification
 
-### AC01 Short acceptance criterion
-
-State the observable acceptance condition and the test, inspection, or evidence that verifies it. Identify any required human validation and what the human must check.
+- AC01 (short criterion from `SPECS.md`): the test, command, inspection, or human check that proves it. For a human check, state what the human must confirm.
 
 ## Review history
 
-- Revision 1: Draft prepared YYYY-MM-DD. Awaiting approval.
+- Revision 1: YYYY-MM-DD, draft prepared. Awaits approval.

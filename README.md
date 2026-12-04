@@ -84,9 +84,9 @@ For Claude:
 
 For Codex, use `$faz-handoff` and `$faz-resume` with the same optional instructions.
 
-`faz-handoff` creates or replaces `handoff.md` at the Git repository root, or in the current directory outside Git. It preserves the standard six-section summary, including a final Fresh Recap with the pause point and next action. Trailing instructions adjust emphasis or omissions. Inside Git, it keeps the file untracked through the local `info/exclude` entry `/handoff.md`; an already tracked file is reported without removing it from the index.
+`faz-handoff` writes `handoff.md` at the Git repository root, or in the current directory outside Git. The file is a short snapshot for the next agent, under 800 words, in Simplified Technical English. It starts with a `Snapshot:` line (date, branch, HEAD commit, worktree state) and has four sections: `Project` (purpose, stack, layout, commands), `Current State`, `Decisions`, and `Remaining Work` (pause point and next action). It refers to `AGENTS.md`, `CLAUDE.md`, and other documents by path instead of copying them, and it omits old history. Trailing instructions adjust emphasis or omissions. Inside Git, it keeps the file untracked through the local `info/exclude` entry `/handoff.md`. It reports an already tracked file and does not remove it from the index.
 
-`faz-resume` reads the complete handoff and checks current Git and relevant Faz status. When `faz-specs/` is present, it inspects available specifications, architecture, and relevant plans as references that may be outdated. Missing or unreadable SDD references do not block resume. It finishes context recovery with a factual snapshot of the recovered objective, current state, recorded work and SDD references, and brief warnings about material differences or uncertainty. It does not prompt for commits or bug fixes, recommend work, or propose document revisions or reconciliation. With no trailing instructions, it stops after the overview. Explicit continuation instructions run after that overview under normal project and Faz rules. If the handoff is missing or unreadable, it reports that and stops. Unavailable Git or Faz status checks are reported without initializing tracking.
+`faz-resume` compares `handoff.md` with the current state: Git status, branch, and commits after the snapshot commit; pull requests when `gh` is available; claimed, ready, and held Faz issues; and the status lines of SDD plans. Without a handoff, it runs a short discovery from the README, the manifest and build files, `faz-specs/`, and `treelines overview`, and stops when it can state the purpose, stack, layout, commands, and current work. It reports a fixed-form overview with each difference as "Recorded / Current (source)". It stays read-only: no file or issue changes, no `git fetch`, no builds or tests, and no recommendations. It lists suspected bugs in the overview instead of filing them. With no trailing instructions, it stops after the overview. Explicit continuation instructions run after the overview under normal project and Faz rules.
 
 Handoff writing and resume context loading need no separate Faz issue, claim, or approval. Subsequent implementation follows the normal approval and claim rules. Existing personal `agent-handoff` skill copies are preserved by installation.
 
@@ -104,11 +104,11 @@ $faz-orchestration Implement PLAN01 using at most 3 subagents.
 
 Prepare the tasks, epics, and dependencies first. The skill does not create an initial task graph. It confirms ambiguous scope, respects dependencies and claims, and uses up to 10 concurrent subagents by default, subject to runtime capacity. If delegation is unavailable, it stops and reports the limitation.
 
-Workers claim assigned issues and report changes and verification evidence. The orchestrator reviews their work before closure. Unrelated bugs and decisions are recorded in Faz rather than silently implemented. Workers may read `faz-specs/` but cannot edit it; only the orchestrator updates an active plan's implementation status and completion evidence, respecting human-validation gates. Ordinary Faz sessions do not automatically invoke orchestration.
+Each worker gets a short brief from a template in the skill: one issue, a claim with a `--ttl` that covers the work and the review (claims cannot be renewed), owned files, context, verification, and rules. Workers do not run Git commands that change history or discard changes (commit, push, merge, rebase, stash, checkout, restore, reset, clean), because all workers share one worktree. They file bugs and decision issues instead of silent fixes. The orchestrator records `git status` before the first dispatch, reviews each diff and its file ownership, checks for holds before it closes an issue, and runs the full project checks at the end. Workers may read `faz-specs/` but cannot edit it. Only the orchestrator updates an active plan and does the plan close-out task. Ordinary Faz sessions do not automatically invoke orchestration.
 
 ## Code cleanup planning
 
-`faz-code-cleanup` runs only when explicitly invoked by the user. It assesses unnecessary code, tests, complexity, comments, and organizational friction, then prepares evidence-backed Faz work for approval. It does not edit project files or start implementation.
+`faz-code-cleanup` runs only when explicitly invoked by the user. It assesses dead code, unnecessary files, over-engineering, simplification, comments, Faz and SDD references in code, documentation, test quality, and organization, then prepares evidence-backed Faz work for approval. Without trailing text, it assesses the whole repository. It does not edit project files or start implementation.
 
 For Codex:
 
@@ -122,7 +122,7 @@ For Claude:
 /faz-code-cleanup
 ```
 
-The skill reads `handoff.md` and relevant `faz-specs/` documents when present and uses treelines for supported-language exploration. It checks indirect usage and compatibility before proposing removals; test-only callers do not by themselves prove dead code. Findings include evidence, risks, and verification needs. Identified bugs are filed automatically; cleanup tasks are prepared with real dependencies and non-conflicting edit boundaries. The skill stops for approval, and subsequent implementation uses the normal Faz workflow.
+A removal is confirmed only when treelines, a text search, and compiler or linter output agree, and indirect uses (entry points, registration, reflection, configuration, build tags) are checked. Test-only callers do not by themselves prove dead code. Code comments keep only requirement references such as `R07`, never Faz issue IDs. Confirmed findings become `chore` issues grouped by file, with their verification steps. Uncertain candidates stay in the report, and user choices become `decision` issues. Real defects are filed as bugs. The skill stops for approval, and subsequent implementation uses the normal Faz workflow.
 
 ## Spec-driven development
 
@@ -156,9 +156,9 @@ faz-specs/
   PLAN02.md
 ```
 
-`SPECS.md` and `ARCHITECTURE.md` describe the project broadly. Each numbered plan describes the requested work at a high level. A plan's Work outcomes section contains a summary table and detailed `Wxx` subsections with expected results, dependencies, requirement references, and verification references. Outcomes are not fixed Faz tasks: agents choose the issue types, hierarchy, count, dependencies, and any newly discovered bug work.
+`faz-specs/` is always at the Git root. `SPECS.md` holds the scope, a glossary of project terms, the requirements (`R01`), and their acceptance criteria (`AC01`). `ARCHITECTURE.md` holds the components and a Lite-DDD domain model that fits the project size: one line for one domain, or a domain table with dependency rules (domain code does not depend on infrastructure) for several domains. Both documents carry `Status` and `Last approved` headers, and unapproved additions carry a `Proposed in PLANnn` mark. Each numbered plan describes the requested work at a high level and lists how each criterion is verified. A plan's Work outcomes section contains a summary table and detailed `Wxx` subsections with expected results, dependencies, requirement references, and verification references. Outcomes are not fixed Faz tasks: agents choose the issue types, hierarchy, count, dependencies, and any newly discovered bug work.
 
-The skill drafts or revises the documents, asks focused questions when consequential information is missing, and presents the revision for approval. After approval it creates or reconciles appropriate Faz work, reports readiness, and stops. A separate human instruction is required before implementation begins.
+The skill drafts or revises the documents, asks focused questions when consequential information is missing, and presents the revision for approval. After approval it creates the missing Faz work: one epic for each domain or deliverable, atomic work items with `--plan` and `--work`, decision issues for deferred questions, and one "Close out PLANnn" task. Held issues count as deferred work. It reports readiness and stops. A separate human instruction is required before implementation begins.
 
 Invoke the skill with no arguments to reconcile approved documents against implementation, tests, and related Faz state:
 
@@ -170,7 +170,7 @@ $faz-spec-driven
 /faz-spec-driven
 ```
 
-Reconciliation reports behavior outside the approved scope as a discrepancy and proposes changes for approval. It does not silently redefine specifications. Completion summaries record dated acceptance evidence, not task counts or closed-task status. `.faz/` remains local and ignored; SDD documents in `faz-specs/` are intended to be tracked.
+Reconciliation reports behavior outside the approved scope as a discrepancy and proposes changes for approval. It files regressions as bugs and creates other Faz work only after the human agrees. It does not silently redefine specifications. Completion summaries record dated acceptance evidence, not task counts or closed-task status. `.faz/` remains local and ignored; SDD documents in `faz-specs/` are intended to be tracked.
 
 Documents in `faz-specs/` are committed and must not contain Faz issue IDs, including in decisions, revisions, or completion records. The `.faz/` database is local and uncommitted, so those references cannot be resolved by other developers. Keep decisions and evidence in the documents and issue provenance in Faz. Document references such as `PLAN04`, `R01`, and `W01` remain valid.
 

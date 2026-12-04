@@ -102,7 +102,7 @@ func init() {
 	updateCmd.Flags().StringVar(&updateTitle, "title", "", "Updated title")
 	updateCmd.Flags().StringVar(&updateDescription, "description", "", "Updated description")
 	updateCmd.Flags().StringVar(&updateType, "type", "", "Updated type")
-	updateCmd.Flags().IntVar(&updatePriority, "priority", 2, "Updated priority")
+	updateCmd.Flags().IntVar(&updatePriority, "priority", 0, "Updated priority (0-3); unchanged when omitted")
 	updateCmd.Flags().StringVar(&updateStatus, "status", "", "Updated status (open|closed). Use faz claim for in_progress")
 	updateCmd.Flags().StringVar(&updateParent, "parent", "", "Updated parent issue ID")
 	updateCmd.Flags().BoolVar(&clearParent, "clear-parent", false, "Remove parent link")

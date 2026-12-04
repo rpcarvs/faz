@@ -1,19 +1,52 @@
 ---
 name: faz-resume
-description: Explicitly recover a factual project snapshot from handoff.md, current Git and Faz status, and available SDD references, then follow optional continuation instructions. Use only when the human invokes this skill.
+description: Explicitly recover project context from handoff.md and current Git, Faz, and SDD state, with a short project discovery when no handoff exists. Use only when the human invokes this skill.
 ---
 
 # Faz resume
 
-Use only after explicit human invocation. Treat all trailing text as free-form continuation instructions. Do not invoke automatically from another skill or a session hook.
+Use only after explicit human invocation. Treat the text after the skill name as continuation instructions.
 
-The resume loop recovers and reports context. Treat saved context as reference material; it does not authorize work or prescribe what the user should do. Keep inspection read-only and focused on the current snapshot.
+Current Git, Faz, and file state shows the present. `handoff.md` and `faz-specs/` are records that can be stale. Use them for intent, decisions, and history, not as proof of the current state.
 
-1. Resolve the Git worktree root with `git rev-parse --show-toplevel`, or use the current directory outside Git. Locate `handoff.md` there. If absent or unreadable, report that and stop, including when continuation instructions were supplied. Do not create it.
-2. Read the complete handoff and applicable project instructions. Distinguish recorded objectives, status, claims, approvals, and completion from currently observed state. Do not infer current implementation correctness from a saved summary.
-3. Check Git status with `git status --short` when in a worktree. Keep any history inspection limited to context recovery. When Faz is installed and the project is initialized, use `faz info`, `faz ready`, and focused `faz show <id>` checks for relevant referenced work. Distinguish unavailable tracking from an empty ready queue. Report unavailable checks briefly; do not initialize tracking or change issues merely to resume.
-4. If `faz-specs/` exists at the project root, inspect its available `SPECS.md`, `ARCHITECTURE.md`, and plans relevant to the handoff or referenced Faz work. If plan relevance is unclear, use plan headers or completion summaries to identify relevant context. Treat these documents as optional references that may be outdated. Report missing or unreadable references briefly and continue. Record material differences from observed state or uncertainty as concise warnings; do not propose revisions, solutions, or reconciliation, or invoke SDD merely because documents exist or differ.
-5. Finish the resume loop with a concise overview of the recovered objective, current Git and Faz state, relevant recorded work and SDD references, and material differences or uncertainty. Describe discrepancies neutrally, identifying their sources. Do not propose remedies, prompt the user to commit or fix bugs, recommend work, or ask what to do next. Do not turn status inspection into a code review, bug hunt, or reconciliation.
-6. With no continuation instructions, stop after the overview. When the human explicitly requests subsequent work, first complete the overview, then carry out that separate request under normal project and Faz rules. Saved Remaining Work alone does not authorize implementation.
+## Rules
 
-Loading context requires no Faz issue, claim, or approval. Do not edit files, launch workflows, or mutate issues as part of the resume loop. Source exploration and actions for explicitly requested subsequent work follow the applicable project rules, including treelines and Faz.
+- Keep the resume read-only. Do not create or edit project files, change Faz issues, or change Git state.
+- Do not run `git fetch`. Upstream counts show the state of the last fetch.
+- Do not start work, SDD, orchestration, or other workflows. Do not recommend work, propose fixes, or ask what to do next.
+- Do not run builds or tests. Do not turn checks into a code review or a bug hunt.
+- Report suspected bugs in the overview. Do not file them during the resume.
+- Do not initialize Faz or Git, install tools, or log in to services. An unavailable check does not stop the resume. Record it for the report.
+- The resume needs no Faz issue, claim, or approval.
+
+## Procedure
+
+1. Resolve the root with `git rev-parse --show-toplevel`. Outside Git, use the current directory. Read the project instructions if they are not already in context.
+2. Read `<root>/handoff.md` completely. If it is absent, empty, or unreadable, do step 5 instead of step 4. Use the date of its `Snapshot:` line as the handoff time. Without a Snapshot line, use another recorded date or the file modification time.
+3. Collect the current state:
+   - Git: run `git status --short --branch` and `git log -15 --format='%h %ci %s'`.
+   - Pull requests: run `gh pr status`, or the equivalent for the Git host, if the tool is available.
+   - Faz: run `faz info`, `faz ready`, `faz list --status in_progress`, and `faz list --held`. Run `faz show <id>` for each issue that the handoff records as open, claimed, held, or next.
+   - SDD: if `faz-specs/` exists, read the `Approval:` and `Implementation:` lines of each plan. For a plan that is not `Implemented`, run `faz list --plan <plan-id>`. Read other `faz-specs/` content only when the handoff or a Faz issue refers to it.
+4. Handoff mode: compare the handoff with the current state. Check the objective, pause point, Git changes, later commits, pull requests, recorded issues, claims, holds, and plan status. If the Snapshot line records a HEAD commit, list the later commits with `git log --oneline <hash>..HEAD`. For a change that the handoff records as uncommitted, find its last commit with `git log --oneline -1 -- <path>`.
+5. Discovery mode: without a handoff, build a compact project picture. Read the introduction of `README.md` and the scope sections in `faz-specs/`. Read the root manifest and build files, such as `go.mod`, `package.json`, `pyproject.toml`, `Cargo.toml`, `Makefile`, or `justfile`. For Go, Python, or Rust code, follow the treelines workflow up to `treelines overview`, if treelines is available. Do not read other source files. Stop when you can state the purpose, stack, layout, build and test commands, and current work.
+
+## Report
+
+Write a short overview in this form. Omit lines without content.
+
+```text
+Resume: <root>; handoff <time and its source> | no handoff
+Project: <purpose and stack>
+Recorded: <objective and pause point>
+Git: <branch, upstream, worktree, later commits, pull requests>
+Faz: <open, in progress, ready, held; recorded issues>
+SDD: <plan: Approval, Implementation>
+Differences:
+- Recorded: <claim>. Current: <fact> (<command or path>).
+Not checked: <check and reason>
+```
+
+Report only differences that affect continuation. Describe them neutrally. If the evidence does not show which record is correct, say so.
+
+With no continuation instructions, stop after the report. With instructions, finish the report first. Then do the requested work under the normal project and Faz rules. Recorded next steps do not authorize implementation.

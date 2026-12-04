@@ -1,36 +1,59 @@
 ---
 name: faz-code-cleanup
-description: Explicitly assess unnecessary code, tests, complexity, and organizational friction, then prepare evidence-backed Faz cleanup work for approval. Use only when the human invokes this skill; it does not perform cleanup automatically.
+description: Explicitly assess dead code, over-engineering, unnecessary files, excess comments and documentation, and low-value tests, then prepare evidence-backed Faz cleanup work for approval. Use only when the human invokes this skill.
 ---
 
 # Faz code cleanup
 
-Use only after direct human invocation. Treat trailing text as the requested scope and constraints. The invocation authorizes inspection and Faz planning, not implementation. Do not invoke this skill automatically after SDD, during ordinary reviews, or from another workflow.
+Use only after explicit human invocation. Do not start it from another skill or workflow. Treat the trailing text as the scope and constraints, such as paths, categories, or a Git range. With no trailing text, assess the whole repository.
 
-Propose behavior-preserving cleanup, not new features or an architectural rewrite. Do not modify project files, run autofixes, or rewrite approved specifications or completed plans during this assessment.
+The invocation authorizes inspection and Faz issues only. Do not edit, delete, or format project files. Propose only changes that keep the behavior. Prefer removal over new abstractions. Do not propose architectural rewrites.
 
-## Establish context
+## Context
 
-1. Read project instructions, `handoff.md`, and relevant `faz-specs/` documents when present. Verify their statements against current implementation; missing handoff or specs files do not block inspection.
-2. Use the treelines exploration workflow before reading Go, Python, or Rust source: index and wait for completion, inspect the overview, then narrow with symbol and relationship queries before selective source reads. For other languages, use available language-appropriate inspection tools. Report exploration limitations rather than claiming unsupported certainty.
-3. Inspect existing Faz issues and claims to avoid duplicate proposals. Read-only investigation needs no task or claim. If Faz or a repository is unavailable, report findings and the inability to prepare issues; do not initialize a repository solely for tracking.
+1. Read the project instructions, `handoff.md`, and the related `faz-specs/` documents if they exist. Check their statements against the code.
+2. Use treelines before you read Go, Python, or Rust source: index and wait, overview, then targeted queries.
+3. Find related issues with `faz list` and `faz list --all --type decision`. Do not duplicate open or held issues. Do not reverse closed decisions.
+4. Skip generated, vendored, and tool-managed content, such as the managed Faz block in `AGENTS.md`. Skip files that Git ignores, such as `handoff.md` and `.faz/`.
 
-## Find worthwhile cleanup
+## Categories
 
-- Unreachable code, obsolete compatibility layers, unused dependencies, duplicate implementations, and abandoned artifacts.
-- Tests that exercise obsolete code, duplicate coverage without distinct value, or assert implementation details without protecting meaningful behavior.
-- Unnecessary indirection, confusing names, and avoidable complexity that reduce readability.
-- Comments and docstrings that repeat the code or contain obsolete workflow metadata. Prefer concise technical explanations, preserving rationale, constraints, and non-obvious behavior. Remove Faz/SDD identifiers that serve only as task annotations; preserve tooling directives, legal notices, and meaningful references.
-- Organization that obscures responsibilities or creates unnecessary coupling. Suggest lightweight domain-oriented organization only when it addresses demonstrated navigation, ownership, or coupling problems. Respect language and framework conventions; do not add DDD layers or patterns merely for conformity.
+Each item gives the signals, then the proposed action.
 
-Before proposing removal, check runtime entry points, public consumers, indirect usage, supported configurations, and compatibility obligations. A missing treelines caller or test-only usage is not proof of dead code. Public APIs and legitimate test helpers may have no ordinary production callers.
+- Dead code: unused code, flags, settings, and dependencies; lint suppressions that hide them; leftover debug output. Remove them.
+- Unnecessary files: tracked or untracked files that nothing builds, imports, tests, or documents. Examples are agent reports, scratch scripts, logs, backups, OS metadata, and generated files without a generator. Remove them, and ignore the files that tools create again.
+- Over-engineering: abstractions with one implementation and no test double, factories for one type, options that no caller changes, pass-through layers, and unused extension points. Replace them with the direct form.
+- Simplification: duplicate logic for one rule, custom code that the standard library or a project helper replaces, and parameters that always get the same value. Keep one implementation, and remove constant parameters. Merge similar blocks only when they implement the same rule.
+- Comments: comments that repeat the code, tell history or task status, or contradict the code; commented-out code; stale TODOs. Remove or shorten them. Keep rationale, constraints, non-obvious behavior, tool directives, legal notices, and the doc comments that the project or language requires.
+- Faz and SDD references: Faz issue IDs, such as `<prefix>-a1b2` or `<prefix>-a1b2.3`, in code, comments, and committed documents. Replace each ID with the facts that a reader needs, or remove it. Example IDs in help text or test data are not findings. In comments, keep only SDD requirement references, such as `R07`, and only next to the rule that they explain.
+- Documentation: statements that contradict the code or the `--help` output, repeated or narrative text, and text about removed features. Make the text short and direct, with one source for each fact. For approved `faz-specs/` content, report contradictions for SDD reconciliation.
+- Tests: tests that no realistic defect can make fail, such as tests without assertions, tests of mock setup, checks of documentation prose, and duplicates. Checks of user-visible output test behavior. Remove the test, merge duplicates into one parametrized test, or rewrite the test to check behavior.
+- Organization: modules that mix unrelated responsibilities or add needless coupling. Record a simple domain structure as a `decision` issue. Respect the language conventions. Do not add DDD layers for conformity.
 
-Judge tests by the behavior, contract, or regression they protect, not their size or count. For a proposed test removal, explain what protection would disappear and whether remaining or replacement coverage preserves it. Passing tests alone do not prove a deletion is safe.
+## Removal evidence
 
-## Prepare findings and Faz work
+Mark a finding as confirmed only when these checks pass. Otherwise, mark it as a candidate.
 
-1. For each actionable finding, identify its location, evidence, proposed change, expected benefit, risk, and verification needed. Separate confirmed cleanup from uncertain candidates. Do not invent findings to fill a quota; report when no worthwhile changes are supported.
-2. Automatically create or reuse issues for identified bugs, including bugs reported by the user and confirmed during inspection. Filing a bug does not authorize fixing it.
-3. Prepare or reuse atomic cleanup tasks or chores with rich descriptions carrying the finding and acceptance criteria. Group epics by distinct domain or deliverable where useful, never merely by the whole project. Small scope may need one or no epics. Record only real prerequisites, explain blockers, and define non-conflicting file ownership for parallel work. Preserve existing claims and approved scope.
-4. Keep uncertain removal proposals out of ready implementation work until their evidence is resolved. Record consequential choices as decision issues for the user; do not make product, compatibility, or architecture decisions autonomously.
-5. Report the findings, prepared issue IDs, verification performed, limitations, and decisions needed. Stop for human approval without claiming or starting cleanup. Subsequent approved implementation follows the normal Faz workflow; this skill does not start orchestration automatically.
+- Combine treelines queries, a text search for the name, and compiler or linter output. Each source misses some uses. Treelines can miss calls inside closures and calls through interfaces. Linters often skip exported names and count test calls as uses.
+- Check entry points, public API, registration and decorators, reflection, serialization, templates, configuration, and build tags. For files, also check CI and tool conventions.
+- Test-only use does not prove dead code. Public API and test helpers can have no production callers. For other code with only test callers, propose removal of the code and those tests. Keep useful coverage on the active code path.
+- Unused code can show a bug: the code must run, but nothing calls it. Check the specs, open issues, and `git log -S <name>`.
+- For each test removal, name the protection that disappears and the test that keeps it. A green test run alone does not prove that a removal is safe.
+
+Use these tools if they are installed. Do not use their fix modes.
+
+- Go: `golangci-lint run`, `go mod tidy -diff`, and `deadcode ./...` against `deadcode -test ./...` for test-only code.
+- Python: `ruff check --select F401,F841,ERA001,T10,T20`, `vulture`, and `deptry`.
+- Rust: `cargo clippy` and `cargo machete`.
+
+## Faz work
+
+1. Record each finding with its location, evidence, change, benefit, risk, and verification. Do not invent findings.
+2. File real defects as `bug` issues, not as cleanup.
+3. Prepare confirmed findings as `chore` issues under the Faz task rules. Group them by file or module, so that two chores do not edit the same file.
+4. In each chore, state the verification: build, tests, linters, and a new text search for each removed name.
+5. Do not create chores for candidates. Record a `decision` issue when the user must choose, for example about public API or compatibility.
+6. Report the findings in order of benefit, with their issue IDs. Report the checks that you ran, the limits of the inspection, and the open decisions.
+7. Stop for approval. Do not claim issues or start the cleanup.
+
+If Faz is not available, report the findings only.
