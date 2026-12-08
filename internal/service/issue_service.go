@@ -217,15 +217,8 @@ func (s *IssueService) Ready() ([]model.Issue, error) {
 
 // List returns issues with optional filters.
 func (s *IssueService) List(filter model.ListFilter) ([]model.Issue, error) {
-	if filter.Type != "" {
-		if _, ok := validTypes[filter.Type]; !ok {
-			return nil, fmt.Errorf("invalid type %q", filter.Type)
-		}
-	}
-	if filter.Status != "" {
-		if _, ok := validStatuses[filter.Status]; !ok {
-			return nil, fmt.Errorf("invalid status %q", filter.Status)
-		}
+	if err := validateTypeAndStatusFilter(filter.Type, filter.Status); err != nil {
+		return nil, err
 	}
 	if filter.Priority != nil {
 		if *filter.Priority < 0 || *filter.Priority > 3 {
@@ -249,6 +242,22 @@ func (s *IssueService) List(filter model.ListFilter) ([]model.Issue, error) {
 	}
 
 	return s.repo.ListIssues(filter)
+}
+
+// validateTypeAndStatusFilter checks the optional type and status values of a query filter.
+// An empty value means no filter.
+func validateTypeAndStatusFilter(issueType, status string) error {
+	if issueType != "" {
+		if _, ok := validTypes[issueType]; !ok {
+			return fmt.Errorf("invalid type %q", issueType)
+		}
+	}
+	if status != "" {
+		if _, ok := validStatuses[status]; !ok {
+			return fmt.Errorf("invalid status %q", status)
+		}
+	}
+	return nil
 }
 
 // Info returns the open issue count, the held part of it, and the latest completed items.

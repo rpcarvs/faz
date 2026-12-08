@@ -252,6 +252,25 @@ faz close faz-ab12.2 faz-ab12.3              # several issues, no reason
 - A repeated close keeps the original close date. `faz reopen` and `faz update --status open` remove the reason.
 - The bundled skills tell agents to give a reason on every close and not to add closing notes to the description.
 
+## Search project history
+
+Use `faz search` to find why code exists and what was decided or done before. The search reads the existing issues and does not change them.
+
+```bash
+faz search monitor refresh interval
+faz search claim lease --type decision
+faz search '"close reason"'                  # exact phrase in inner double quotes
+faz search parser --status closed --limit 5
+```
+
+- The search reads the title, description, close reason, and hold reason of all issues, also closed and held issues.
+- An issue matches when it contains one or more of the query words. The best matches come first (BM25), and a title match counts more than a match in the other fields.
+- The search finds other forms of a word, for example `filters` finds `filter`. Text in inner double quotes matches only that exact phrase.
+- Each result shows the ID, type, status, date, and title. The date is the close date for closed issues, else the create date. A second line shows the matched part of the description, close reason, or hold reason, with brackets around the matched words.
+- The default limit is 10 results. `--type` and `--status` filter the results. Run `faz show <id>` to read a result.
+- The search builds a temporary index for each query. It needs no database change.
+- The bundled skills tell agents to search when they need project history and to give the issue ID and date of a result. The skills also tell agents not to store notes or memories in faz.
+
 ## Storage model
 
 `faz init` creates:
@@ -286,6 +305,7 @@ faz monitor --all
 faz children faz-ab12
 faz ready
 faz show faz-ab12.0
+faz search claim lease --type decision
 faz claim faz-ab12.0
 faz close faz-ab12.0 --reason "Implemented and tested"
 faz reopen faz-ab12.0

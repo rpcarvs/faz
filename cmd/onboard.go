@@ -19,6 +19,7 @@ var onboardCmd = &cobra.Command{
 		stdoutPrintln(cmd, "- `faz dep add <task-id> <blocker-id>` - Mark blocked work")
 		stdoutPrintln(cmd, "- `faz claim <id>` - Claim work and mark in_progress")
 		stdoutPrintln(cmd, "- `faz show <id>` - Read details, children, and dependencies")
+		stdoutPrintln(cmd, "- `faz search \"<words>\"` - Find why code exists and what was decided or done before, in existing issues")
 		stdoutPrintln(cmd, "- `faz close <id> --reason \"...\"` - Complete work and record the outcome, conclusions, and checks")
 		stdoutPrintln(cmd, "- `faz hold <id> --reason \"...\"` - Defer an issue when the user says it is for later; `faz unhold <id>` resumes it")
 		stdoutPrintln(cmd)

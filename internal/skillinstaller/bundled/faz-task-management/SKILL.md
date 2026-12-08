@@ -104,6 +104,21 @@ Put an issue on hold only when the user tells you to defer it. Examples: "this i
 - Run `faz unhold <id>` only when the user tells you to resume the work. A child that is on hold through its parent needs `faz unhold <parent-id>`.
 - `faz close` removes the hold. Run `faz list --held` to see all held work.
 
+## Project history
+
+`faz search` reads the existing issues: titles, descriptions, close reasons, and hold reasons. Use it when you need project history.
+
+- Search when the user asks why code, an API, or a behavior exists, or what was decided or done before.
+- Search during work when the purpose or a constraint of existing code is not clear.
+- Run `faz search` with a few specific words: names of commands, flags, files, or concepts. Do not write a full question. Words such as "why", "the", or "did" match many issues and add noise.
+  - Good: `faz search monitor claimed filter`
+  - Weak: `faz search why did we add the claimed filter to monitor`
+- If the top results do not answer the question, search again with other words, for example a file name or a synonym.
+- Add `--type decision` to find recorded decisions. Put an exact phrase in inner double quotes: `faz search '"close reason"'`.
+- Read a result with `faz show <id>` before you rely on it.
+- When you answer from a result, give the issue ID and its date. A newer issue is more current than an older one.
+- Do not create or update issues to store notes or memories.
+
 ## Non-Negotiable Constraints
 
 - Never claim epics.
@@ -117,6 +132,7 @@ Put an issue on hold only when the user tells you to defer it. Examples: "this i
 - Create epic: `faz create "Title" --type epic --priority 1 --description "..."`
 - Create task: `faz create "Title" --type task --priority 1 --parent <epic-id> --description "..."`
 - Show issue: `faz show <id>`
+- Search project history: `faz search "<words>"`
 - List children: `faz children <epic-id>`
 - Set A is blocked by B: `faz dep add <A> <B>`
 - Remove the blocker: `faz dep remove <A> <B>`
