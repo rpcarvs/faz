@@ -29,7 +29,7 @@ func TestHeldIssuesListLastFilterAndCount(t *testing.T) {
 		model.Issue{ID: "faz-cccc", Title: "Held task", Type: "task", Priority: 1},
 		model.Issue{ID: "faz-dddd", Title: "Open task", Type: "task", Priority: 1},
 	)
-	if err := repo.CloseIssue("faz-bbbb.2"); err != nil {
+	if err := repo.CloseIssue("faz-bbbb.2", nil); err != nil {
 		t.Fatalf("close child: %v", err)
 	}
 	for _, id := range []string{"faz-aaaa.1", "faz-bbbb", "faz-cccc"} {

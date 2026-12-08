@@ -55,6 +55,11 @@ var showCmd = &cobra.Command{
 			stdoutPrintln(cmd, "Description:")
 			stdoutPrintln(cmd, issue.Description)
 		}
+		if issue.CloseReason != nil {
+			stdoutPrintln(cmd)
+			stdoutPrintln(cmd, "Close reason:")
+			stdoutPrintln(cmd, *issue.CloseReason)
+		}
 
 		children, err := svc.Children(issue.ID)
 		if err != nil {

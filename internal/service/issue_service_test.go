@@ -63,7 +63,7 @@ func TestCreateSkipsOccupiedChildIDs(t *testing.T) {
 				t.Fatalf("update parent: %v", err)
 			}
 			if expectedStatus == "closed" {
-				if err := svc.Close(occupiedID); err != nil {
+				if err := svc.Close(occupiedID, nil); err != nil {
 					t.Fatalf("close child: %v", err)
 				}
 			}
@@ -192,7 +192,7 @@ func TestCreateInheritsAndPreservesSDDAssociations(t *testing.T) {
 	if err := svc.Claim(inheritedID, time.Minute); err != nil {
 		t.Fatalf("claim child: %v", err)
 	}
-	if err := svc.Close(inheritedID); err != nil {
+	if err := svc.Close(inheritedID, nil); err != nil {
 		t.Fatalf("close child: %v", err)
 	}
 	if err := svc.Reopen(inheritedID); err != nil {
@@ -358,5 +358,41 @@ func TestUpdateRejectsInProgressStatus(t *testing.T) {
 	err = svc.Update(issueID, map[string]any{"status": "in_progress"})
 	if err == nil {
 		t.Fatalf("expected update to reject in_progress status")
+	}
+}
+
+// TestCloseValidatesReason verifies that a blank reason is rejected and that a given reason is trimmed.
+func TestCloseValidatesReason(t *testing.T) {
+	dbPath, err := db.EnsureProjectFiles(t.TempDir())
+	if err != nil {
+		t.Fatalf("ensure project files: %v", err)
+	}
+	sqlDB, err := db.Open(dbPath)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer func() { _ = sqlDB.Close() }()
+	if err := db.Migrate(sqlDB); err != nil {
+		t.Fatalf("migrate db: %v", err)
+	}
+	svc := NewIssueService(repo.NewIssueRepo(sqlDB), "faz")
+	issueID, err := svc.Create(model.Issue{Title: "Task", Type: "task", Priority: 1, Status: "open"})
+	if err != nil {
+		t.Fatalf("create issue: %v", err)
+	}
+
+	if err := svc.Close(issueID, testStringPtr(" \t\n ")); err == nil {
+		t.Fatalf("expected blank close reason to fail")
+	}
+	if issue, err := svc.Get(issueID); err != nil || issue.Status != "open" {
+		t.Fatalf("blank reason changed the issue: status %q, err %v", issue.Status, err)
+	}
+
+	if err := svc.Close(issueID, testStringPtr("  verified  ")); err != nil {
+		t.Fatalf("close with reason: %v", err)
+	}
+	issue, err := svc.Get(issueID)
+	if err != nil || issue.CloseReason == nil || *issue.CloseReason != "verified" {
+		t.Fatalf("stored close reason = %v, err %v, want trimmed reason", issue.CloseReason, err)
 	}
 }

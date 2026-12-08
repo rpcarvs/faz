@@ -30,6 +30,7 @@ These rules govern implementation and its execution plan. Read-only questions, r
 - Group epics by domain or deliverable, not by the whole project; small work may need one or none.
 - Plan for parallel work with non-conflicting file ownership. Record every real prerequisite, but never add blockers merely to impose an order.
 - Type reminder: Classify each issue type: task, bug, feature, chore, decision.
+- Close work with ` + "`faz close <id> --reason \"...\"`" + `. Write the outcome, conclusions, and checks in the reason. Do not add closing notes to the description with ` + "`faz update`" + `.
 - Never claim or work on issues on hold. Run ` + "`faz hold`" + ` only when the user defers work (for example "this is for later"), and ` + "`faz unhold`" + ` only when the user resumes it.
 - Automatically create or reuse a bug issue when a bug is identified, including during read-only reviews. Record other discovered work during tracked implementation. Filing does not authorize fixing.
 - When creating or updating files under ` + "`faz-specs/`" + `, exclude Faz issue IDs from every section, including decision and revision notes. Committed documents must be understandable without the uncommitted ` + "`.faz/`" + ` database. Preserve substantive information and document references; keep issue provenance in Faz. This applies during ordinary implementation as well as SDD.

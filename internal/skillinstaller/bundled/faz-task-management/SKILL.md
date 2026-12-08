@@ -42,7 +42,10 @@ Follow this lifecycle for implementation requests, not read-only assistance or b
 - Add new requirements as tasks under the relevant epic, if any, before coding that new scope.
 
 4. Close
-- Run `faz close <id>` for completed non-epic work.
+- Run `faz close <id> --reason "..."` for completed non-epic work. Give a reason on every close, also for epics.
+- Write the reason in a few sentences: the outcome, the conclusions, the checks that you ran, and the follow-up issues. For work that you did not do as described, write why. Examples: a duplicate, superseded work, or work that is not necessary.
+- Do not add closing notes or results to the description with `faz update`. Use `faz update` only for changed requirements.
+- `--reason` takes one ID. To change the reason of a closed issue, run `faz close <id> --reason "..."` again. The close date does not change. `faz reopen` removes the reason.
 - When an epic is used, confirm its progress with `faz show <epic-id>`.
 - Close epics after all children are done. DO NOT end the sessions leaving open epics with no children.
 
@@ -121,7 +124,7 @@ Put an issue on hold only when the user tells you to defer it. Examples: "this i
 - List what the task blocks: `faz dep list <B>`
 - Claim work: `faz claim <id>`
 - Update scope: `faz update <id> --description "..."`
-- Close work: `faz close <id>`
+- Close work: `faz close <id> --reason "..."`
 - Reopen if needed: `faz reopen <id>`
 - Put on hold (user request only): `faz hold <id> --reason "..."`
 - Remove a hold (user request only): `faz unhold <id>`

@@ -26,16 +26,19 @@ const (
 	baseWriteBackoff = 20 * time.Millisecond
 )
 
+// issueSelectColumns lists the issue columns in the order that issueScanTargets expects.
 const issueSelectColumns = `i.id, i.public_id, i.title, i.description, i.type, i.priority, i.status,
 	       i.claimed_at, i.claim_expires_at, i.parent_id, p.public_id, i.plan_id, i.work_id,
-	       i.held_at, i.hold_reason, p.held_at, p.hold_reason,
+	       i.held_at, i.hold_reason, p.held_at, p.hold_reason, i.close_reason,
 	       i.created_at, i.updated_at, i.closed_at`
 
 // closeLifecycleSet lists the column changes that every move to closed applies.
-const closeLifecycleSet = `closed_at = CURRENT_TIMESTAMP, claimed_at = NULL, claim_expires_at = NULL, held_at = NULL, hold_reason = NULL`
+// A row that is already closed keeps its closed_at. SQLite evaluates the CASE with the old row values.
+const closeLifecycleSet = `closed_at = CASE WHEN status = 'closed' THEN COALESCE(closed_at, CURRENT_TIMESTAMP) ELSE CURRENT_TIMESTAMP END, ` +
+	`claimed_at = NULL, claim_expires_at = NULL, held_at = NULL, hold_reason = NULL`
 
 // reopenLifecycleSet lists the column changes that every move to open applies.
-const reopenLifecycleSet = `closed_at = NULL, claimed_at = NULL, claim_expires_at = NULL`
+const reopenLifecycleSet = `closed_at = NULL, claimed_at = NULL, claim_expires_at = NULL, close_reason = NULL`
 
 // heldCondition matches open issues on hold directly or through the parent joined as p.
 const heldCondition = `(i.status != 'closed' AND (i.held_at IS NOT NULL OR p.held_at IS NOT NULL))`
@@ -84,28 +87,7 @@ func (r *IssueRepo) GetIssue(publicID string) (model.Issue, error) {
 		FROM issues i
 		LEFT JOIN issues p ON p.id = i.parent_id
 		WHERE i.public_id = ?`, issueSelectColumns), publicID).
-		Scan(
-			&issue.InternalID,
-			&issue.ID,
-			&issue.Title,
-			&issue.Description,
-			&issue.Type,
-			&issue.Priority,
-			&issue.Status,
-			&issue.ClaimedAt,
-			&issue.ClaimExpiresAt,
-			&issue.ParentInternal,
-			&issue.ParentID,
-			&issue.PlanID,
-			&issue.WorkID,
-			&issue.HeldAt,
-			&issue.HoldReason,
-			&issue.ParentHeldAt,
-			&issue.ParentHoldReason,
-			&issue.CreatedAt,
-			&issue.UpdatedAt,
-			&issue.ClosedAt,
-		)
+		Scan(issueScanTargets(&issue)...)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return model.Issue{}, fmt.Errorf("issue %q not found", publicID)
@@ -403,11 +385,13 @@ func statusLifecycleClauses(status any) ([]string, error) {
 }
 
 // CloseIssue marks an issue as closed and removes its claim and hold.
-func (r *IssueRepo) CloseIssue(publicID string) error {
+// A non-nil reason replaces the stored close reason. A nil reason keeps it.
+// A repeated close keeps the original closed_at.
+func (r *IssueRepo) CloseIssue(publicID string, reason *string) error {
 	result, err := r.execWithRetry(
 		`UPDATE issues
-			 SET status = 'closed', `+closeLifecycleSet+`
-		 WHERE public_id = ?`, publicID,
+			 SET status = 'closed', `+closeLifecycleSet+`, close_reason = COALESCE(?, close_reason)
+		 WHERE public_id = ?`, reason, publicID,
 	)
 	if err != nil {
 		return fmt.Errorf("close issue: %w", err)
@@ -563,33 +547,39 @@ func (r *IssueRepo) RecentCompleted(limit int) ([]model.Issue, error) {
 	return scanIssues(rows)
 }
 
+// issueScanTargets returns the scan destinations for one row of issueSelectColumns.
+func issueScanTargets(issue *model.Issue) []any {
+	return []any{
+		&issue.InternalID,
+		&issue.ID,
+		&issue.Title,
+		&issue.Description,
+		&issue.Type,
+		&issue.Priority,
+		&issue.Status,
+		&issue.ClaimedAt,
+		&issue.ClaimExpiresAt,
+		&issue.ParentInternal,
+		&issue.ParentID,
+		&issue.PlanID,
+		&issue.WorkID,
+		&issue.HeldAt,
+		&issue.HoldReason,
+		&issue.ParentHeldAt,
+		&issue.ParentHoldReason,
+		&issue.CloseReason,
+		&issue.CreatedAt,
+		&issue.UpdatedAt,
+		&issue.ClosedAt,
+	}
+}
+
 // scanIssues consumes query rows into issue models.
 func scanIssues(rows *sql.Rows) ([]model.Issue, error) {
 	issues := make([]model.Issue, 0)
 	for rows.Next() {
 		var issue model.Issue
-		if err := rows.Scan(
-			&issue.InternalID,
-			&issue.ID,
-			&issue.Title,
-			&issue.Description,
-			&issue.Type,
-			&issue.Priority,
-			&issue.Status,
-			&issue.ClaimedAt,
-			&issue.ClaimExpiresAt,
-			&issue.ParentInternal,
-			&issue.ParentID,
-			&issue.PlanID,
-			&issue.WorkID,
-			&issue.HeldAt,
-			&issue.HoldReason,
-			&issue.ParentHeldAt,
-			&issue.ParentHoldReason,
-			&issue.CreatedAt,
-			&issue.UpdatedAt,
-			&issue.ClosedAt,
-		); err != nil {
+		if err := rows.Scan(issueScanTargets(&issue)...); err != nil {
 			return nil, fmt.Errorf("scan issue row: %w", err)
 		}
 		issues = append(issues, issue)

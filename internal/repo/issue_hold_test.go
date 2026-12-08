@@ -24,7 +24,7 @@ func seedHoldFamily(t *testing.T, repo *IssueRepo) {
 	if err := repo.ClaimIssue("faz-epic.1", time.Hour); err != nil {
 		t.Fatalf("claim child: %v", err)
 	}
-	if err := repo.CloseIssue("faz-epic.3"); err != nil {
+	if err := repo.CloseIssue("faz-epic.3", nil); err != nil {
 		t.Fatalf("close child: %v", err)
 	}
 }

@@ -1,6 +1,7 @@
 package db
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -191,6 +192,89 @@ func TestMigrateAddsHoldColumnsToVersionOneDatabase(t *testing.T) {
 		if !issueColumnExists(t, fresh, column) {
 			t.Fatalf("fresh database lacks %s column", column)
 		}
+	}
+}
+
+// TestMigrateAddsCloseReasonToVersionTwoDatabase verifies the v2 to v3 upgrade keeps data and adds an empty close reason.
+func TestMigrateAddsCloseReasonToVersionTwoDatabase(t *testing.T) {
+	sqlDB, err := Open(t.TempDir() + "/v2.db")
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
+	defer func() { _ = sqlDB.Close() }()
+
+	statements := []string{
+		`CREATE TABLE issues (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			public_id TEXT UNIQUE,
+			title TEXT NOT NULL,
+			description TEXT NOT NULL DEFAULT '',
+			type TEXT NOT NULL,
+			priority INTEGER NOT NULL DEFAULT 2,
+			status TEXT NOT NULL DEFAULT 'open',
+			claimed_at DATETIME,
+			claim_expires_at DATETIME,
+			parent_id INTEGER,
+			plan_id TEXT,
+			work_id TEXT,
+			held_at DATETIME,
+			hold_reason TEXT,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			closed_at DATETIME
+		)`,
+		`CREATE TABLE dependencies (issue_id INTEGER NOT NULL, depends_on_id INTEGER NOT NULL)`,
+		`INSERT INTO issues(id, public_id, title, description, type, held_at, hold_reason) VALUES(1, 'faz-v2aa', 'held', 'keep me', 'task', '2026-01-01', 'later')`,
+		`INSERT INTO issues(id, public_id, title, type, status, closed_at) VALUES(2, 'faz-v2bb', 'done', 'task', 'closed', '2026-01-02')`,
+		`PRAGMA user_version = 2`,
+	}
+	for _, stmt := range statements {
+		if _, err := sqlDB.Exec(stmt); err != nil {
+			t.Fatalf("prepare v2 database: %v", err)
+		}
+	}
+
+	if err := Migrate(sqlDB); err != nil {
+		t.Fatalf("migrate v2 database: %v", err)
+	}
+	assertSchemaVersion(t, sqlDB, schemaVersion)
+
+	rows, err := sqlDB.Query(`SELECT public_id, description, status, hold_reason, closed_at IS NOT NULL, close_reason FROM issues ORDER BY id`)
+	if err != nil {
+		t.Fatalf("read migrated issues: %v", err)
+	}
+	defer func() { _ = rows.Close() }()
+	got := make([]string, 0, 2)
+	for rows.Next() {
+		var publicID, description, status string
+		var holdReason, closeReason *string
+		var hasClosedAt bool
+		if err := rows.Scan(&publicID, &description, &status, &holdReason, &hasClosedAt, &closeReason); err != nil {
+			t.Fatalf("scan migrated issue: %v", err)
+		}
+		if closeReason != nil {
+			t.Fatalf("%s close_reason = %q, want NULL", publicID, *closeReason)
+		}
+		got = append(got, fmt.Sprintf("%s:%s:%s:%s:%t", publicID, description, status, stringOrNull(holdReason), hasClosedAt))
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate migrated issues: %v", err)
+	}
+	want := "faz-v2aa:keep me:open:later:false,faz-v2bb::closed:NULL:true"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("migrated issues = %q, want %q", strings.Join(got, ","), want)
+	}
+
+	fresh, err := Open(t.TempDir() + "/fresh.db")
+	if err != nil {
+		t.Fatalf("open fresh database: %v", err)
+	}
+	defer func() { _ = fresh.Close() }()
+	if err := Migrate(fresh); err != nil {
+		t.Fatalf("migrate fresh database: %v", err)
+	}
+	if !issueColumnExists(t, fresh, "close_reason") {
+		t.Fatalf("fresh database lacks close_reason column")
 	}
 }
 

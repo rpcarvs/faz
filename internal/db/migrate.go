@@ -6,8 +6,8 @@ import (
 	"fmt"
 )
 
-// schemaVersion covers the current tables, association and hold columns, indexes and triggers.
-const schemaVersion = 2
+// schemaVersion covers the current tables, association, hold and close reason columns, indexes and triggers.
+const schemaVersion = 3
 
 // Migrate upgrades older databases and leaves current schemas read-only.
 func Migrate(db *sql.DB) error {
@@ -88,6 +88,7 @@ func migrateConnection(ctx context.Context, db migrationExecutor) error {
 			work_id TEXT,
 			held_at DATETIME,
 			hold_reason TEXT,
+			close_reason TEXT,
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			closed_at DATETIME,
@@ -144,6 +145,7 @@ var upgradeIssueColumns = []issueColumn{
 	{name: "work_id", sqlType: "TEXT"},
 	{name: "held_at", sqlType: "DATETIME"},
 	{name: "hold_reason", sqlType: "TEXT"},
+	{name: "close_reason", sqlType: "TEXT"},
 }
 
 // ensureIssuesColumns adds missing issues columns and indexes for upgrades.

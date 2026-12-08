@@ -88,7 +88,7 @@ func TestIssueAssociationsRoundTripAcrossRepositoryPaths(t *testing.T) {
 		t.Fatalf("updated associations = %#v, err=%v", updated, err)
 	}
 
-	if err := repo.CloseIssue("faz-sdd2"); err != nil {
+	if err := repo.CloseIssue("faz-sdd2", nil); err != nil {
 		t.Fatalf("close associated issue: %v", err)
 	}
 	completed, err := repo.RecentCompleted(1)
@@ -173,7 +173,7 @@ func TestReadyIssuesRespectsOpenBlockers(t *testing.T) {
 		t.Fatalf("expected 2 ready issues, got %d", len(ready))
 	}
 
-	if err := repo.CloseIssue(blockerID); err != nil {
+	if err := repo.CloseIssue(blockerID, nil); err != nil {
 		t.Fatalf("close blocker: %v", err)
 	}
 
@@ -334,7 +334,7 @@ func TestCloseIssueClearsClaimFields(t *testing.T) {
 	if err := repo.ClaimIssue(issueID, time.Hour); err != nil {
 		t.Fatalf("claim issue: %v", err)
 	}
-	if err := repo.CloseIssue(issueID); err != nil {
+	if err := repo.CloseIssue(issueID, nil); err != nil {
 		t.Fatalf("close issue: %v", err)
 	}
 

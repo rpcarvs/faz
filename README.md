@@ -236,6 +236,22 @@ faz list --active                           # only issues not on hold
 - Lists show a red `[On Hold]` after the ID and put held issues last. `faz show` and the kanban details show the hold date and reason. `faz info` shows how many open issues are on hold.
 - Agents run `faz hold` and `faz unhold` only when the user asks.
 
+## Close work
+
+Use `--reason` to record why an issue is closed: the outcome, the conclusions, and the checks that ran.
+
+```bash
+faz close faz-ab12.0 --reason "Implemented address validation. go test ./... passes."
+faz close faz-ab12.1 --reason "Duplicate of faz-ab12.0"
+faz close faz-ab12.0 --reason "New reason"   # changes the reason, keeps the close date
+faz close faz-ab12.2 faz-ab12.3              # several issues, no reason
+```
+
+- The reason is optional. With `--reason`, the command takes one issue ID. A blank reason is an error.
+- `faz show` and the kanban details show the reason in a `Close reason` block after the description.
+- A repeated close keeps the original close date. `faz reopen` and `faz update --status open` remove the reason.
+- The bundled skills tell agents to give a reason on every close and not to add closing notes to the description.
+
 ## Storage model
 
 `faz init` creates:
@@ -245,10 +261,10 @@ faz list --active                           # only issues not on hold
 
 Main schema:
 
-- `issues`: lifecycle, hierarchy (`parent_id`), and holds (`held_at`, `hold_reason`)
+- `issues`: lifecycle, hierarchy (`parent_id`), holds (`held_at`, `hold_reason`), and the close reason (`close_reason`)
 - `dependencies`: issue graph (`issue_id` depends on `depends_on_id`)
 
-The database records its schema version. A new faz version upgrades an older database the next time it opens it. An older faz version refuses a database that a newer version upgraded. The hold columns use schema version 2.
+The database records its schema version. A new faz version upgrades an older database the next time it opens it. An older faz version refuses a database that a newer version upgraded. The hold columns use schema version 2. The close reason column uses schema version 3.
 
 ## Core commands
 
@@ -271,7 +287,7 @@ faz children faz-ab12
 faz ready
 faz show faz-ab12.0
 faz claim faz-ab12.0
-faz close faz-ab12.0
+faz close faz-ab12.0 --reason "Implemented and tested"
 faz reopen faz-ab12.0
 faz hold faz-ab12 --reason "waiting for API decision"
 faz unhold faz-ab12

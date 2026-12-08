@@ -180,8 +180,16 @@ func (s *IssueService) Get(publicID string) (model.Issue, error) {
 }
 
 // Close marks an issue as closed.
-func (s *IssueService) Close(publicID string) error {
-	return s.repo.CloseIssue(publicID)
+// A nil reason closes without a new reason. A non-nil reason must contain text after trimming.
+func (s *IssueService) Close(publicID string, reason *string) error {
+	if reason != nil {
+		trimmed := strings.TrimSpace(*reason)
+		if trimmed == "" {
+			return fmt.Errorf("close reason cannot be empty")
+		}
+		reason = &trimmed
+	}
+	return s.repo.CloseIssue(publicID, reason)
 }
 
 // Reopen marks an issue as open.

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 	"github.com/rpcarvs/faz/internal/model"
@@ -172,4 +173,41 @@ func TestFitLinesKeepsEllipsisRowWithinWidth(t *testing.T) {
 	if !strings.HasSuffix(rows[1], "…") {
 		t.Fatalf("fitLines last row = %q, want an ellipsis", rows[1])
 	}
+}
+
+// TestModalsShowCloseReasonAfterDescription verifies the close reason block in task and epic details.
+func TestModalsShowCloseReasonAfterDescription(t *testing.T) {
+	issues := holdTestIssues()
+	for index := range issues {
+		if issues[index].ID == "p-epic" || issues[index].ID == "p-free" {
+			issues[index].Status = "closed"
+			issues[index].Description = issues[index].ID + " description"
+			issues[index].CloseReason = stringPtr(issues[index].ID + " is done")
+		}
+	}
+	m := visibilityModel(issues)
+	byID := make(map[string]model.Issue)
+	for _, issue := range issues {
+		byID[issue.ID] = issue
+	}
+
+	assertBlockAfterDescription := func(name, text, description, reason string) {
+		t.Helper()
+		descriptionAt := strings.Index(text, description)
+		reasonAt := strings.Index(text, "\n\nClose reason:\n"+reason)
+		if descriptionAt < 0 || reasonAt < descriptionAt {
+			t.Fatalf("%s details = %q, want the close reason block after the description", name, text)
+		}
+	}
+	task := strings.Join(m.detailsModalLines(byID["p-free"], issueDetails{}), "\n")
+	assertBlockAfterDescription("task", task, "p-free description", "p-free is done")
+	if other := strings.Join(m.detailsModalLines(byID["p-old"], issueDetails{}), "\n"); strings.Contains(other, "Close reason:") {
+		t.Fatalf("details without a close reason show the block: %q", other)
+	}
+
+	// Closed epics are hidden by default; the c key shows them, as a user does.
+	m = visibilityKey(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
+	m.selectScopeByKey("p-epic")
+	epic := strings.Join(m.epicModalLines(), "\n")
+	assertBlockAfterDescription("epic", epic, "p-epic description", "p-epic is done")
 }

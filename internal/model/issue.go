@@ -27,11 +27,13 @@ type Issue struct {
 	// ParentHeldAt and ParentHoldReason describe a hold stored on the direct parent.
 	ParentHeldAt     *time.Time
 	ParentHoldReason *string
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	ClosedAt         *time.Time
-	InternalID       int64
-	ParentInternal   *int64
+	// CloseReason records why the issue was closed. faz reopen clears it.
+	CloseReason    *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	ClosedAt       *time.Time
+	InternalID     int64
+	ParentInternal *int64
 }
 
 // IsHeld reports whether an open issue is on hold directly or through its parent.

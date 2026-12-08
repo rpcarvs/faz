@@ -59,7 +59,7 @@ func TestSDDAssociationCommandsKeepLinksOptional(t *testing.T) {
 			t.Fatalf("empty filter %v succeeded unexpectedly", args)
 		}
 	}
-	if err := issuesByTitleService(t).Close(planOneW1.ID); err != nil {
+	if err := issuesByTitleService(t).Close(planOneW1.ID, nil); err != nil {
 		t.Fatalf("close filtered issue: %v", err)
 	}
 	stdout, _, err = executeRootCommand(t, "list", "--plan", "PLAN01", "--work", "W1")

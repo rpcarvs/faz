@@ -79,7 +79,7 @@ func TestCloseClearsHoldAndReopenFollowsParent(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"faz-solo", "faz-epic.1"} {
-		if err := repo.CloseIssue(id); err != nil {
+		if err := repo.CloseIssue(id, nil); err != nil {
 			t.Fatalf("close %s: %v", id, err)
 		}
 		closed := mustGetIssue(t, repo, id)
@@ -181,5 +181,84 @@ func TestStatusUpdateFollowsCloseAndReopenRules(t *testing.T) {
 	}
 	if moved := mustGetIssue(t, repo, "faz-move"); moved.Status != "open" || moved.ClaimedAt != nil || !moved.IsHeld() {
 		t.Fatalf("status and parent update = status %s, claimed_at %v, held %v", moved.Status, moved.ClaimedAt, moved.IsHeld())
+	}
+}
+
+// TestCloseReasonLifecycle verifies how close, repeated close, status updates and reopen treat the close reason and closed_at.
+func TestCloseReasonLifecycle(t *testing.T) {
+	repo, sqlDB := openTestRepo(t)
+	createTestIssues(t, repo,
+		model.Issue{ID: "faz-task", Title: "Task", Type: "task", Priority: 1},
+		model.Issue{ID: "faz-stale", Title: "Stale close date", Type: "task", Priority: 1},
+	)
+	const pastClose = "2020-01-02 03:04:05"
+	setClosedAt := func(id, value string) {
+		t.Helper()
+		if _, err := sqlDB.Exec(`UPDATE issues SET closed_at = ? WHERE public_id = ?`, value, id); err != nil {
+			t.Fatalf("set closed_at on %s: %v", id, err)
+		}
+	}
+	assertClosed := func(step, wantReason string, wantPastDate bool) {
+		t.Helper()
+		issue := mustGetIssue(t, repo, "faz-task")
+		reason := "NULL"
+		if issue.CloseReason != nil {
+			reason = *issue.CloseReason
+		}
+		if issue.Status != "closed" || issue.ClosedAt == nil || reason != wantReason {
+			t.Fatalf("%s: status %s, closed_at %v, reason %q, want closed with reason %q", step, issue.Status, issue.ClosedAt, reason, wantReason)
+		}
+		if gotPast := issue.ClosedAt.UTC().Format("2006-01-02 15:04:05") == pastClose; gotPast != wantPastDate {
+			t.Fatalf("%s: closed_at %v, want original date %v", step, issue.ClosedAt, wantPastDate)
+		}
+	}
+
+	if err := repo.CloseIssue("faz-task", stringPtr("done")); err != nil {
+		t.Fatalf("close with reason: %v", err)
+	}
+	assertClosed("first close", "done", false)
+	recent, err := repo.RecentCompleted(1)
+	if err != nil || len(recent) != 1 || recent[0].CloseReason == nil || *recent[0].CloseReason != "done" {
+		t.Fatalf("list read of close reason = (%v, %v)", recent, err)
+	}
+
+	setClosedAt("faz-task", pastClose)
+	if err := repo.CloseIssue("faz-task", stringPtr("amended")); err != nil {
+		t.Fatalf("repeated close with reason: %v", err)
+	}
+	assertClosed("repeated close with reason", "amended", true)
+	if err := repo.CloseIssue("faz-task", nil); err != nil {
+		t.Fatalf("repeated close without reason: %v", err)
+	}
+	assertClosed("repeated close without reason", "amended", true)
+	if err := repo.UpdateIssue("faz-task", map[string]any{"status": "closed"}); err != nil {
+		t.Fatalf("update closed issue to closed: %v", err)
+	}
+	assertClosed("status update on closed issue", "amended", true)
+
+	if err := repo.ReopenIssue("faz-task"); err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	if issue := mustGetIssue(t, repo, "faz-task"); issue.CloseReason != nil || issue.ClosedAt != nil {
+		t.Fatalf("reopen kept close state: reason %v, closed_at %v", issue.CloseReason, issue.ClosedAt)
+	}
+	if err := repo.CloseIssue("faz-task", stringPtr("again")); err != nil {
+		t.Fatalf("close after reopen: %v", err)
+	}
+	if err := repo.UpdateIssue("faz-task", map[string]any{"status": "open"}); err != nil {
+		t.Fatalf("update to open: %v", err)
+	}
+	if issue := mustGetIssue(t, repo, "faz-task"); issue.CloseReason != nil {
+		t.Fatalf("update to open kept close reason %q", *issue.CloseReason)
+	}
+
+	// An open row with a stale closed_at from older data gets a new close date.
+	setClosedAt("faz-stale", pastClose)
+	if err := repo.CloseIssue("faz-stale", nil); err != nil {
+		t.Fatalf("close stale issue: %v", err)
+	}
+	stale := mustGetIssue(t, repo, "faz-stale")
+	if stale.ClosedAt == nil || stale.ClosedAt.UTC().Format("2006-01-02 15:04:05") == pastClose || stale.CloseReason != nil {
+		t.Fatalf("stale close = closed_at %v, reason %v", stale.ClosedAt, stale.CloseReason)
 	}
 }

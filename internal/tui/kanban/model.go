@@ -1174,8 +1174,9 @@ func (m Model) detailsModalLines(issue model.Issue, details issueDetails) []stri
 		fmt.Sprintf("Epic: %s", parentTitle),
 		"",
 		issue.Description,
-		"",
 	)
+	lines = append(lines, closeReasonLines(issue)...)
+	lines = append(lines, "")
 	switch {
 	case details.Loading:
 		lines = append(lines, "Loading dependencies...")
@@ -1337,6 +1338,14 @@ func (m Model) clampEpicScroll(offset int) int {
 	return clampScrollOffset(offset, len(lines), bodyHeight)
 }
 
+// closeReasonLines returns a blank line and the close reason block, or no lines when the issue has no close reason.
+func closeReasonLines(issue model.Issue) []string {
+	if issue.CloseReason == nil {
+		return nil
+	}
+	return []string{"", "Close reason:", *issue.CloseReason}
+}
+
 // epicModalLines builds the raw body content for the epic details modal.
 func (m Model) epicModalLines() []string {
 	epic, reason := m.resolveInspectedEpic()
@@ -1362,6 +1371,7 @@ func (m Model) epicModalLines() []string {
 			"",
 			epic.Description,
 		)
+		lines = append(lines, closeReasonLines(*epic)...)
 	}
 	lines = append(lines, "", "Up/down scrolls 5 lines when available. Enter, Esc, or q closes this view.")
 	return lines

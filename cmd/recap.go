@@ -18,7 +18,7 @@ var recapCmd = &cobra.Command{
 		stdoutPrintln(cmd, "  faz children faz-ab12")
 		stdoutPrintln(cmd, "  faz ready")
 		stdoutPrintln(cmd, "  faz claim faz-ab12.0")
-		stdoutPrintln(cmd, "  faz close faz-ab12.0")
+		stdoutPrintln(cmd, "  faz close faz-ab12.0 --reason \"Implemented and tested\"")
 		stdoutPrintln(cmd, "  faz hold faz-ab12 --reason \"waiting for API decision\"")
 		stdoutPrintln(cmd, "  faz list --held")
 		stdoutPrintln(cmd, "  faz unhold faz-ab12")
@@ -40,7 +40,7 @@ var recapCmd = &cobra.Command{
 		stdoutPrintln(cmd, "  ready    Show unblocked open work that is not on hold")
 		stdoutPrintln(cmd, "  show     Inspect issue with children and dependencies")
 		stdoutPrintln(cmd, "  update   Change issue fields")
-		stdoutPrintln(cmd, "  close    Mark issues closed")
+		stdoutPrintln(cmd, "  close    Mark issues closed (--reason optional, one ID with --reason)")
 		stdoutPrintln(cmd, "  reopen   Reopen closed issues")
 		stdoutPrintln(cmd, "  hold     Defer one issue without deleting it (--reason optional)")
 		stdoutPrintln(cmd, "  unhold   Remove the hold from one issue")
@@ -66,6 +66,11 @@ var recapCmd = &cobra.Command{
 		stdoutPrintln(cmd, "  - A hold on a parent also applies to its children")
 		stdoutPrintln(cmd, "  - A hold releases the claims of the issue and its in_progress children")
 		stdoutPrintln(cmd, "  - `faz close` removes the hold; `faz list --held` and `--active` filter by hold")
+		stdoutPrintln(cmd)
+		stdoutPrintln(cmd, "Close rules")
+		stdoutPrintln(cmd, "  - `faz close <id> --reason` records the outcome; faz show and kanban details show it")
+		stdoutPrintln(cmd, "  - A repeated close with --reason replaces the reason and keeps the close date")
+		stdoutPrintln(cmd, "  - `faz reopen` removes the reason")
 	},
 }
 
